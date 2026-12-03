@@ -4,8 +4,9 @@
 // ==========================================
 
 import { getTypeMatchups, formatPokemonName, fixSpriteUrl } from "./api.js";
-import { getTeam } from "./team.js";
+import { getTeam, getTeamIds } from "./team.js";
 import { isPokemonCaught, isPokemonFavorite } from "./storage.js";
+import { escapeHtml } from "./utils.js";
 
 export const GAME_VERSIONS = [
   {
@@ -111,9 +112,10 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
 
   const isCaught = isPokemonCaught(pokemon.id);
   const isFav = isPokemonFavorite(pokemon.id);
+  const isInTeam = getTeamIds().includes(Number(pokemon.id));
 
   return `
-    <article class="pokemon-card type-glow-${primaryType}" data-id="${pokemon.id}">
+    <article class="pokemon-card type-glow-${primaryType}" data-id="${pokemon.id}" data-primary-type="${primaryType}">
       <div class="card-top-bar">
         <span class="card-id">${formattedId}</span>
         <div class="card-top-actions">
@@ -146,7 +148,7 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
         <span class="pill-label">Ability:</span> ${abilitiesText}
       </div>
 
-      <p class="pokemon-description">"${pokemon.description}"</p>
+      <p class="pokemon-description"><span class="pokemon-description-text">"${pokemon.description}"</span></p>
 
       <div class="card-stats-preview">
         <div class="stat-mini">
@@ -167,10 +169,37 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
       </div>
 
       <div class="card-actions">
-        <button class="add-team-btn" data-id="${pokemon.id}">+ Add to Team</button>
+        <button class="add-team-btn ${isInTeam ? 'in-team' : ''}" data-id="${pokemon.id}" type="button" aria-pressed="${isInTeam}">
+          <i class="fa-solid ${isInTeam ? 'fa-check' : 'fa-plus'}" aria-hidden="true"></i>
+          <span>${isInTeam ? 'In Team' : 'Add to Team'}</span>
+        </button>
       </div>
     </article>
   `;
+}
+
+export function renderSkeletonGrid(containerElement, count = 8) {
+  if (!containerElement) return;
+  const skeletons = Array.from({ length: count }, () => `
+    <div class="pokemon-card skeleton-card" aria-hidden="true">
+      <div class="card-top-bar">
+        <span class="skeleton-line skeleton-shimmer" style="width: 42px; height: 12px;"></span>
+        <span class="skeleton-line skeleton-shimmer" style="width: 36px; height: 14px;"></span>
+      </div>
+      <div class="card-media">
+        <div class="skeleton-circle skeleton-shimmer"></div>
+      </div>
+      <div class="skeleton-line skeleton-shimmer" style="width: 65%; height: 15px; margin: 6px auto 4px;"></div>
+      <div class="skeleton-line skeleton-shimmer" style="width: 48%; height: 10px; margin: 0 auto 8px;"></div>
+      <div style="display: flex; gap: 6px; justify-content: center; margin-bottom: 10px;">
+        <span class="skeleton-pill skeleton-shimmer"></span>
+        <span class="skeleton-pill skeleton-shimmer"></span>
+      </div>
+      <div class="skeleton-line skeleton-shimmer" style="width: 100%; height: 32px; border-radius: 6px; margin-bottom: 8px;"></div>
+      <div class="skeleton-line skeleton-shimmer" style="width: 100%; height: 28px; border-radius: 8px; margin-top: auto;"></div>
+    </div>
+  `).join("");
+  containerElement.innerHTML = skeletons;
 }
 
 export function renderPokemonGrid(pokemonList, containerElement, spriteMode = "artwork", append = false) {
@@ -219,8 +248,8 @@ export function renderFavoritesGrid(pokemonList, containerElement) {
       const officialArt = p.officialArtwork || p.image;
 
       return `
-        <div class="fav-compact-card">
-          <button type="button" class="fav-unfavorite-btn" data-id="${p.id}" title="Unfavorite">
+        <div class="fav-compact-card" data-id="${p.id}" tabindex="0" role="button" aria-label="Inspect ${escapeHtml(p.name)}">
+          <button type="button" class="fav-unfavorite-btn" data-id="${p.id}" title="Unfavorite" aria-label="Remove ${escapeHtml(p.name)} from favorites">
             <i class="fa-solid fa-xmark"></i>
           </button>
           <img src="${officialArt}" alt="${p.name}" class="fav-compact-img" loading="lazy" />
@@ -514,8 +543,9 @@ export function renderMoveTableRows(moves, category) {
     .join("");
 }
 
-export function renderPokemonModal(pokemon, containerElement, selectedGame = "scarlet-violet") {
+export function renderPokemonModal(pokemon, containerElement, selectedGame = "scarlet-violet", navContext = null) {
   const formattedId = `#${String(pokemon.id).padStart(3, "0")}`;
+  const primaryType = pokemon.types[0] || "normal";
   const typeBadges = pokemon.types
     .map((type) => `<span class="type-badge type-${type}">${type}</span>`)
     .join("");
@@ -597,9 +627,12 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
     )
     .join("");
 
-  const evolutionChainHtml = buildEvolutionTreeHtml(pokemon.evolutionTree, pokemon.rawName, pokemon.varieties);   
+  const evolutionChainHtml = buildEvolutionTreeHtml(pokemon.evolutionTree, pokemon.rawName, pokemon.varieties);
 
   const levelUpMoves = getFilteredMoves(pokemon, selectedGame, "level-up");
+  const machineMoves = getFilteredMoves(pokemon, selectedGame, "machine");
+  const eggMoves = getFilteredMoves(pokemon, selectedGame, "egg");
+  const tutorMoves = getFilteredMoves(pokemon, selectedGame, "tutor");
   const moveRowsHtml = renderMoveTableRows(levelUpMoves, "level-up");
 
   let genderRatioHtml = `<span class="gender-genderless">Genderless</span>`;
@@ -631,7 +664,7 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
 
   const isCaught = isPokemonCaught(pokemon.id);
   const isFav = isPokemonFavorite(pokemon.id);
-  const isInTeam = getTeam().some((p) => p.id === pokemon.id);
+  const isInTeam = getTeamIds().includes(Number(pokemon.id));
 
   const normalImg = pokemon.officialArtwork || pokemon.image;
   const shinyFallback = `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/shiny/${pokemon.id}.png`;
@@ -645,8 +678,24 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
       : "None";
 
   containerElement.innerHTML = `
-    <div class="modal-top-layout">
+    <div class="modal-nav-strip">
+      <button type="button" id="modal-prev-btn" class="modal-nav-btn" ${navContext && !navContext.hasPrev ? "disabled" : ""} aria-label="Previous Pokémon" title="Previous Pokémon (←)">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+        <span>Prev</span>
+      </button>
+      <span class="modal-nav-counter">${formattedId}</span>
+      <button type="button" id="modal-next-btn" class="modal-nav-btn" ${navContext && !navContext.hasNext ? "disabled" : ""} aria-label="Next Pokémon" title="Next Pokémon (→)">
+        <span>Next</span>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+
+    <div class="modal-top-layout modal-hero-banner type-glow-${primaryType}">
       <div class="modal-image-container modal-image-wrapper">
+        <button type="button" id="modal-shiny-btn" class="modal-shiny-pill" aria-pressed="false" title="Toggle Shiny form">
+          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
+          <span>Shiny</span>
+        </button>
         <img 
           id="modal-primary-img" 
           src="${normalImg}" 
@@ -669,6 +718,11 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
         </div>
         <p class="pokemon-genus">${pokemon.genus}</p>
         <div class="card-types">${typeBadges}</div>
+        <div class="modal-hero-metrics">
+          <span><i class="fa-solid fa-ruler-vertical" aria-hidden="true"></i> ${pokemon.height}</span>
+          <span><i class="fa-solid fa-weight-hanging" aria-hidden="true"></i> ${pokemon.weight}</span>
+          <span><i class="fa-solid fa-bolt" aria-hidden="true"></i> BST ${bst}</span>
+        </div>
       </div>
     </div>
 
@@ -766,10 +820,10 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
         <div class="movepool-header">
           <h4 class="section-title">Movepool</h4>
           <div class="movepool-tabs" id="movepool-category-tabs">
-            <button class="tab-btn active" data-category="level-up" type="button">Level Up</button>
-            <button class="tab-btn" data-category="machine" type="button">TM / HM</button>
-            <button class="tab-btn" data-category="egg" type="button">Egg</button>
-            <button class="tab-btn" data-category="tutor" type="button">Tutor</button>
+            <button class="tab-btn active" data-category="level-up" type="button">Level Up <span class="tab-count" data-tab-count="level-up">${levelUpMoves.length}</span></button>
+            <button class="tab-btn" data-category="machine" type="button">TM / HM <span class="tab-count" data-tab-count="machine">${machineMoves.length}</span></button>
+            <button class="tab-btn" data-category="egg" type="button">Egg <span class="tab-count" data-tab-count="egg">${eggMoves.length}</span></button>
+            <button class="tab-btn" data-category="tutor" type="button">Tutor <span class="tab-count" data-tab-count="tutor">${tutorMoves.length}</span></button>
           </div>
         </div>
 
@@ -799,8 +853,10 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
         class="modal-action-btn caught ${isCaught ? 'active' : ''}" 
         title="${isCaught ? 'Identified / Caught' : 'Mark Caught'}" 
         data-id="${pokemon.id}"
+        aria-pressed="${isCaught}"
         aria-label="Mark Caught">
-        <i class="fa-solid fa-circle-check"></i>
+        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
+        <span>${isCaught ? 'Caught' : 'Mark Caught'}</span>
       </button>
 
       <button 
@@ -809,8 +865,10 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
         class="modal-action-btn fav ${isFav ? 'active' : ''}" 
         title="${isFav ? 'Favorited' : 'Favorite'}" 
         data-id="${pokemon.id}"
+        aria-pressed="${isFav}"
         aria-label="Favorite Pokémon">
-        <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+        <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i>
+        <span>${isFav ? 'Saved' : 'Favorite'}</span>
       </button>
 
       <button 
@@ -819,8 +877,10 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
         class="modal-action-btn team ${isInTeam ? 'active' : ''}" 
         title="${isInTeam ? 'In Team (Click to remove)' : 'Add to Team'}" 
         data-id="${pokemon.id}"
+        aria-pressed="${isInTeam}"
         aria-label="Team Membership">
-        <i class="fa-solid ${isInTeam ? 'fa-user-check' : 'fa-user-plus'}"></i>
+        <i class="fa-solid ${isInTeam ? 'fa-user-check' : 'fa-user-plus'}" aria-hidden="true"></i>
+        <span>${isInTeam ? 'In Team' : 'Add Team'}</span>
       </button>
     </div>
   `;
@@ -899,19 +959,41 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
     ? topResistances.map(([type, count]) => formatPill(type, count, false)).join("")
     : `<p class="synergy-empty-note">No shared team resistances</p>`;
 
-  const teamCardsHtml = teamList
-    .map(
-      (pokemon) => `
-      <div class="team-card">
-        <button class="remove-btn" data-id="${pokemon.id}" title="Remove ${pokemon.name}" aria-label="Remove">&times;</button>
+  const filledCardsHtml = teamList
+    .map((pokemon) => {
+      const typeDots = (pokemon.types || [])
+        .map((t) => `<span class="type-dot type-${t}" title="${t}"></span>`)
+        .join("");
+
+      return `
+      <div class="team-card" data-id="${pokemon.id}" tabindex="0" role="button" aria-label="Inspect ${escapeHtml(pokemon.name)}">
+        <button type="button" class="remove-btn" data-id="${pokemon.id}" title="Remove ${escapeHtml(pokemon.name)}" aria-label="Remove ${escapeHtml(pokemon.name)}">&times;</button>
         <div class="team-card-avatar">
           <img src="${pokemon.officialArtwork || pokemon.image}" alt="${pokemon.name}" class="team-card-image" />
         </div>
         <span class="team-card-name">${pokemon.name}</span>
+        <div class="team-card-types">${typeDots}</div>
       </div>
-    `
-    )
+    `;
+    })
     .join("");
+
+  const emptyCount = Math.max(0, 6 - teamList.length);
+  const emptySlotsHtml = Array.from({ length: emptyCount }, () => `
+      <div class="team-card team-slot-empty" aria-hidden="true">
+        <div class="team-empty-pokeball"></div>
+        <span class="team-empty-slot-label">Empty Slot</span>
+      </div>
+    `).join("");
+
+  const teamCardsHtml = filledCardsHtml + emptySlotsHtml;
+
+  const bstList = teamList
+    .filter((p) => p.stats)
+    .map((p) => Object.values(p.stats).reduce((acc, v) => acc + v, 0));
+  const avgBst = bstList.length > 0
+    ? Math.round(bstList.reduce((acc, v) => acc + v, 0) / bstList.length)
+    : null;
 
   containerElement.innerHTML = `
     <div class="team-cards-wrapper">
@@ -920,8 +1002,11 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
 
     <section class="team-synergy-container">
       <div class="synergy-header">
-        <h3 class="synergy-title">Defensive Synergy</h3>
-        <span class="synergy-subtitle">Analysis across 2+ squad members</span>
+        <div>
+          <h3 class="synergy-title">Defensive Synergy</h3>
+          <span class="synergy-subtitle">Analysis across 2+ squad members</span>
+        </div>
+        ${avgBst !== null ? `<span class="bst-tag">Avg BST: <strong>${avgBst}</strong></span>` : ""}
       </div>
 
       <div class="synergy-columns">
@@ -948,8 +1033,6 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
     </section>
   `;
 }
-
-import { escapeHtml } from "./utils.js";
 
 export function renderError(message, containerElement) {
   containerElement.innerHTML = `<p class="error-message">❌ ${escapeHtml(message)}</p>`;

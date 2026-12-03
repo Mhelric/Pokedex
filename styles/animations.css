@@ -570,3 +570,51 @@
 [data-theme="retro-gb"] #game-modal #game-pokemon-img.revealed {
   filter: drop-shadow(2px 2px 0px rgba(15, 56, 15, 0.4)) !important;
 }
+
+/* ==========================================
+   UI UPGRADE ENTRANCES, SHIMMER & REDUCED MOTION
+   ========================================== */
+@keyframes modalCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-overlay:not(.hidden) .modal-card,
+.modal-overlay:not(.hidden) .scanner-card {
+  animation: modalCardIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes lensPulse {
+  0%, 100% {
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.65), inset 0 1px 3px rgba(255, 255, 255, 0.8);
+  }
+  50% {
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.95), inset 0 1px 3px rgba(255, 255, 255, 0.95);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

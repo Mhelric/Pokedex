@@ -2587,3 +2587,558 @@ body[data-theme="bloom"] {
   background-color: var(--bloom-accent) !important;
   box-shadow: 0 0 8px var(--bloom-accent);
 }
+
+/* ==========================================================================
+   4. UI/UX UPGRADE OVERRIDES ACROSS ALL THEMES
+   ========================================================================== */
+
+/* --- Classic Dark --- */
+[data-theme="classic-dark"] .header-dex-pill {
+  background: var(--dark-surface-elevated);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+}
+
+[data-theme="classic-dark"] .header-dex-pill:hover {
+  background: #273552;
+  border-color: #38bdf8;
+}
+
+[data-theme="classic-dark"] .header-dex-pill i {
+  color: #4ade80;
+}
+
+[data-theme="classic-dark"] .search-kbd-hint {
+  background: var(--dark-surface-elevated);
+  border-color: var(--dark-border);
+  color: var(--dark-text-muted);
+}
+
+[data-theme="classic-dark"] .filter-drawer-footer {
+  border-top-color: var(--dark-border-subtle);
+}
+
+[data-theme="classic-dark"] .filter-reset-btn {
+  background: var(--dark-surface-elevated);
+  border-color: var(--dark-border);
+  color: var(--dark-text-muted);
+}
+
+[data-theme="classic-dark"] .filter-reset-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: #ef4444;
+  color: #fca5a5;
+}
+
+[data-theme="classic-dark"] .results-count-badge {
+  color: var(--dark-text-muted);
+}
+
+[data-theme="classic-dark"] .filter-chip:not([class*="type-"]) {
+  background: var(--dark-surface-elevated);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+}
+
+[data-theme="classic-dark"] .filter-chip.filter-chip-clear-all {
+  background: transparent;
+  border-color: transparent;
+  color: #38bdf8;
+}
+
+[data-theme="classic-dark"] .pokemon-card {
+  border-top: 3px solid var(--type-accent, var(--dark-border)) !important;
+}
+
+[data-theme="classic-dark"] .card-media {
+  background: radial-gradient(circle at 50% 48%, var(--type-tint, rgba(56, 189, 248, 0.12)) 0%, rgba(11, 15, 25, 0.55) 78%);
+}
+
+[data-theme="classic-dark"] .card-media::before {
+  border-color: rgba(148, 163, 184, 0.12);
+}
+
+[data-theme="classic-dark"] .pc-box-layout .card-media {
+  background: transparent;
+}
+
+[data-theme="classic-dark"] .add-team-btn.in-team {
+  background: rgba(34, 197, 94, 0.16) !important;
+  border: 1px solid rgba(74, 222, 128, 0.5) !important;
+  color: #4ade80 !important;
+}
+
+[data-theme="classic-dark"] .add-team-btn.in-team:hover {
+  background: rgba(239, 68, 68, 0.18) !important;
+  border-color: rgba(248, 113, 113, 0.6) !important;
+  color: #fca5a5 !important;
+}
+
+[data-theme="classic-dark"] .skeleton-card {
+  border-top-color: var(--dark-border) !important;
+}
+
+[data-theme="classic-dark"] .skeleton-shimmer {
+  background: linear-gradient(90deg, #17223b 25%, #24324f 50%, #17223b 75%);
+  background-size: 200% 100%;
+}
+
+[data-theme="classic-dark"] .modal-nav-strip {
+  border-bottom-color: var(--dark-border-subtle);
+}
+
+[data-theme="classic-dark"] .modal-nav-btn {
+  background: var(--dark-surface-elevated);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+}
+
+[data-theme="classic-dark"] .modal-nav-btn:hover:not(:disabled) {
+  background: #0284c7;
+  border-color: #38bdf8;
+}
+
+[data-theme="classic-dark"] .modal-hero-banner {
+  background: radial-gradient(circle at 50% 35%, var(--type-tint, rgba(56, 189, 248, 0.15)) 0%, rgba(19, 27, 46, 0.85) 78%);
+  border-color: var(--dark-border-subtle);
+}
+
+[data-theme="classic-dark"] .modal-shiny-pill {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: var(--dark-border);
+  color: var(--dark-text-muted);
+}
+
+[data-theme="classic-dark"] .modal-shiny-pill.active {
+  background: rgba(250, 204, 21, 0.2);
+  border-color: #facc15;
+  color: #fde047;
+}
+
+[data-theme="classic-dark"] .modal-hero-metrics span {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+}
+
+[data-theme="classic-dark"] .modal-bottom-action-bar {
+  background: rgba(19, 27, 46, 0.92) !important;
+  border-top: 1px solid var(--dark-border) !important;
+}
+
+[data-theme="classic-dark"] .modal-action-btn.caught.active {
+  background: rgba(34, 197, 94, 0.18) !important;
+  border-color: #4ade80 !important;
+  color: #4ade80 !important;
+}
+
+[data-theme="classic-dark"] .modal-action-btn.fav.active {
+  background: rgba(239, 68, 68, 0.18) !important;
+  border-color: #f87171 !important;
+  color: #f87171 !important;
+}
+
+[data-theme="classic-dark"] .modal-action-btn.team.active {
+  background: #0284c7 !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="classic-dark"] .tab-count {
+  background: rgba(15, 23, 42, 0.65);
+  color: var(--dark-text-muted);
+}
+
+[data-theme="classic-dark"] .tab-btn.active .tab-count {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+[data-theme="classic-dark"] .team-card.team-slot-empty {
+  background: rgba(19, 27, 46, 0.5);
+  border-color: var(--dark-border);
+}
+
+[data-theme="classic-dark"] .team-empty-pokeball {
+  border-color: var(--dark-border);
+}
+
+[data-theme="classic-dark"] .team-empty-pokeball::before {
+  background: var(--dark-border);
+}
+
+[data-theme="classic-dark"] .team-empty-pokeball::after {
+  border-color: var(--dark-border);
+  background: var(--dark-surface);
+}
+
+[data-theme="classic-dark"] .back-to-top-btn {
+  background: rgba(30, 41, 59, 0.92);
+  border-color: var(--dark-border);
+  color: var(--dark-text);
+}
+
+[data-theme="classic-dark"] .back-to-top-btn:hover {
+  background: #0284c7;
+  border-color: #38bdf8;
+}
+
+[data-theme="classic-dark"] .nav-count-badge {
+  border-color: var(--dark-surface);
+}
+
+/* --- Retro Game Boy (Strict DMG 4-Shade Olive Palette) --- */
+[data-theme="retro-gb"] .pokedex-lens {
+  background: radial-gradient(circle at 35% 35%, var(--gb-lightest) 0%, var(--gb-light) 45%, var(--gb-dark) 100%) !important;
+  border: 2.5px solid var(--gb-darkest) !important;
+  box-shadow: 2px 2px 0 var(--gb-darkest) !important;
+  animation: none !important;
+}
+
+[data-theme="retro-gb"] .pokedex-led {
+  border-color: var(--gb-darkest) !important;
+  box-shadow: none !important;
+}
+
+[data-theme="retro-gb"] .pokedex-led.led-red { background: var(--gb-darkest) !important; }
+[data-theme="retro-gb"] .pokedex-led.led-yellow { background: var(--gb-dark) !important; }
+[data-theme="retro-gb"] .pokedex-led.led-green { background: var(--gb-light) !important; }
+
+[data-theme="retro-gb"] .header-dex-pill {
+  background: var(--gb-light) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  color: var(--gb-darkest) !important;
+  box-shadow: 2px 2px 0 var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .header-dex-pill i {
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .search-kbd-hint {
+  background: var(--gb-light) !important;
+  border: 1.5px solid var(--gb-darkest) !important;
+  border-radius: 3px !important;
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .filter-drawer-footer {
+  border-top: 2px dashed var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .filter-reset-btn {
+  background: var(--gb-light) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  color: var(--gb-darkest) !important;
+  box-shadow: 2px 2px 0 var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .filter-reset-btn:hover:not(:disabled) {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+}
+
+[data-theme="retro-gb"] .results-count-badge {
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .filter-chip {
+  background: var(--gb-lightest) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .filter-chip.filter-chip-clear-all {
+  background: transparent !important;
+  border-color: transparent !important;
+  text-decoration: underline;
+}
+
+[data-theme="retro-gb"] .pokemon-card {
+  border-top: 2px solid var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .card-ability-pill .pill-label {
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .card-media {
+  background: var(--gb-light) !important;
+  border: 1.5px solid var(--gb-dark) !important;
+  border-radius: 4px !important;
+}
+
+[data-theme="retro-gb"] .card-media::before {
+  border-color: rgba(15, 56, 15, 0.14) !important;
+}
+
+[data-theme="retro-gb"] .pc-box-layout .card-media {
+  background: transparent !important;
+  border: none !important;
+}
+
+[data-theme="retro-gb"] .add-team-btn.in-team {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+  border-color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .skeleton-shimmer {
+  background: linear-gradient(90deg, var(--gb-light) 25%, var(--gb-dark) 50%, var(--gb-light) 75%) !important;
+  background-size: 200% 100% !important;
+  opacity: 0.45;
+}
+
+[data-theme="retro-gb"] .modal-nav-strip {
+  border-bottom: 2px dashed var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .modal-nav-btn {
+  background: var(--gb-light) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  color: var(--gb-darkest) !important;
+  box-shadow: 2px 2px 0 var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .modal-nav-btn:hover:not(:disabled) {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+}
+
+[data-theme="retro-gb"] .modal-nav-counter {
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .modal-hero-banner {
+  background: var(--gb-light) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 6px !important;
+}
+
+[data-theme="retro-gb"] .modal-shiny-pill {
+  background: var(--gb-lightest) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  color: var(--gb-darkest) !important;
+  box-shadow: 2px 2px 0 var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .modal-shiny-pill.active {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+}
+
+[data-theme="retro-gb"] .modal-hero-metrics span {
+  background: var(--gb-lightest) !important;
+  border: 1.5px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .tab-count {
+  background: var(--gb-lightest) !important;
+  color: var(--gb-darkest) !important;
+  border: 1px solid var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .tab-btn.active .tab-count {
+  background: var(--gb-light) !important;
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .moves-table th {
+  background: var(--gb-dark) !important;
+  color: var(--gb-lightest) !important;
+  border-bottom: 2px solid var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .team-card.team-slot-empty {
+  background: var(--gb-lightest) !important;
+  border: 2px dashed var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .team-empty-pokeball,
+[data-theme="retro-gb"] .team-empty-pokeball::after {
+  border-color: var(--gb-dark) !important;
+  background: var(--gb-lightest) !important;
+}
+
+[data-theme="retro-gb"] .team-empty-pokeball::before {
+  background: var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .team-empty-slot-label {
+  color: var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .back-to-top-btn {
+  background: var(--gb-lightest) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  color: var(--gb-darkest) !important;
+  box-shadow: 3px 3px 0 var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .back-to-top-btn:hover {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+}
+
+[data-theme="retro-gb"] .bottom-nav-item.highlight-btn {
+  border-radius: 6px !important;
+}
+
+[data-theme="retro-gb"] .nav-count-badge {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+  border-color: var(--gb-lightest) !important;
+  border-radius: 4px !important;
+}
+
+/* --- Bloom (Soft Floral Pastel) --- */
+[data-theme="bloom"] .pokedex-led {
+  border-color: var(--bloom-border) !important;
+}
+
+[data-theme="bloom"] .pokedex-led.led-red { background: #fda4af !important; }
+[data-theme="bloom"] .pokedex-led.led-yellow { background: #fde68a !important; }
+[data-theme="bloom"] .pokedex-led.led-green { background: #a7f3d0 !important; }
+
+[data-theme="bloom"] .header-dex-pill {
+  background: var(--bloom-surface-soft) !important;
+  border: 1.5px solid var(--bloom-border) !important;
+  color: var(--bloom-text) !important;
+}
+
+[data-theme="bloom"] .header-dex-pill i {
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .search-kbd-hint {
+  background: var(--bloom-surface-soft) !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-text-muted) !important;
+}
+
+[data-theme="bloom"] .filter-drawer-footer {
+  border-top-color: var(--bloom-border-subtle) !important;
+}
+
+[data-theme="bloom"] .filter-reset-btn {
+  background: var(--bloom-surface-soft) !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .results-count-badge {
+  color: var(--bloom-text-muted) !important;
+}
+
+[data-theme="bloom"] .filter-chip:not([class*="type-"]) {
+  background: #ffffff !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-text) !important;
+}
+
+[data-theme="bloom"] .filter-chip.filter-chip-clear-all {
+  background: transparent !important;
+  border-color: transparent !important;
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .card-media {
+  background: radial-gradient(circle at 50% 48%, var(--type-tint, rgba(244, 114, 182, 0.14)) 0%, rgba(255, 245, 247, 0.6) 78%);
+}
+
+[data-theme="bloom"] .pc-box-layout .card-media {
+  background: transparent;
+}
+
+[data-theme="bloom"] .add-team-btn.in-team {
+  background: var(--bloom-surface-soft) !important;
+  border: 1.5px solid var(--bloom-accent) !important;
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .skeleton-shimmer {
+  background: linear-gradient(90deg, #fff0f4 25%, #fce7f3 50%, #fff0f4 75%) !important;
+  background-size: 200% 100% !important;
+}
+
+[data-theme="bloom"] .modal-nav-strip {
+  border-bottom-color: var(--bloom-border-subtle) !important;
+}
+
+[data-theme="bloom"] .modal-nav-btn {
+  background: var(--bloom-surface-soft) !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-text) !important;
+}
+
+[data-theme="bloom"] .modal-nav-btn:hover:not(:disabled) {
+  background: var(--bloom-accent-deep) !important;
+  border-color: var(--bloom-accent-deep) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="bloom"] .modal-hero-banner {
+  background: radial-gradient(circle at 50% 35%, var(--type-tint, rgba(244, 114, 182, 0.16)) 0%, #fff8fa 78%) !important;
+  border-color: var(--bloom-border) !important;
+}
+
+[data-theme="bloom"] .modal-shiny-pill {
+  background: #ffffff !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .modal-shiny-pill.active {
+  background: linear-gradient(135deg, #f472b6 0%, #db2777 100%) !important;
+  border-color: #db2777 !important;
+  color: #ffffff !important;
+}
+
+[data-theme="bloom"] .modal-hero-metrics span {
+  background: rgba(255, 255, 255, 0.9) !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-text) !important;
+}
+
+[data-theme="bloom"] .modal-bottom-action-bar {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-top: 1px solid var(--bloom-border) !important;
+}
+
+[data-theme="bloom"] .tab-count {
+  background: var(--bloom-elevated) !important;
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .tab-btn.active .tab-count {
+  background: rgba(255, 255, 255, 0.28) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="bloom"] .team-card.team-slot-empty {
+  background: var(--bloom-surface-soft) !important;
+  border: 1.5px dashed var(--bloom-border) !important;
+}
+
+[data-theme="bloom"] .back-to-top-btn {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .back-to-top-btn:hover {
+  background: var(--bloom-accent-deep) !important;
+  color: #ffffff !important;
+}
+
+[data-theme="bloom"] .nav-count-badge {
+  background: var(--bloom-accent-deep) !important;
+}

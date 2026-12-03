@@ -22,6 +22,7 @@ import {
 } from "./scanner.js";
 import {
   renderPokemonGrid,
+  renderSkeletonGrid,
   renderTeamGrid,
   renderPokemonModal,
   renderFavoritesGrid,
@@ -31,7 +32,7 @@ import {
   renderError,
   renderMoveTableRows,
 } from "./ui.js";
-import { getTeam, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
+import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
 import { escapeHtml } from "./utils.js";
 import {
@@ -57,13 +58,20 @@ import {
 // --- Search, Filter & Main Grid ---
 const searchInput = document.getElementById("search-input");
 const searchClearBtn = document.getElementById("search-clear-btn");
+const searchKbdHint = document.getElementById("search-kbd-hint");
 const filterExpandBtn = document.getElementById("filter-expand-btn");
 const filterDrawer = document.getElementById("filter-drawer");
 const activeFilterIndicator = document.getElementById("active-filter-indicator");
+const resetFiltersBtn = document.getElementById("reset-filters-btn");
+const resultsCountBadge = document.getElementById("results-count-badge");
+const activeFilterChips = document.getElementById("active-filter-chips");
 const gridContainer = document.getElementById("pokemon-grid");
+const backToTopBtn = document.getElementById("back-to-top-btn");
 const searchStatusLive = document.getElementById("search-status-live");
 
-// --- Settings Modal ---
+// --- Header & Settings Modal ---
+const headerDexPill = document.getElementById("header-dex-pill");
+const headerCaughtCount = document.getElementById("header-caught-count");
 const settingsOpenBtn = document.getElementById("settings-open-btn");
 const settingsModal = document.getElementById("settings-modal");
 const settingsCloseBtn = document.getElementById("settings-close-btn");
@@ -151,6 +159,9 @@ const pcUnmarkBtn = document.getElementById("pc-unmark-btn");
 const navTeamBtn = document.getElementById("nav-team-btn");
 const navScanBtn = document.getElementById("nav-scan-btn");
 const navGameBtn = document.getElementById("nav-game-btn");
+const navTeamBadge = document.getElementById("nav-team-badge");
+const navFavBadge = document.getElementById("nav-fav-badge");
+const navCaughtBadge = document.getElementById("nav-caught-badge");
 
 // Unified Filter & Search State
 const filterState = {
@@ -194,6 +205,7 @@ let currentActiveCry = null;
 let activePokemonForVoice = null;
 
 let modalRequestToken = 0;
+let toastHideTimer = null;
 
 // ==========================================
 // CORE UTILITIES & BACKGROUND CONTROLLERS
@@ -249,7 +261,8 @@ function showTeamToast(message) {
   }
   toast.textContent = message;
   toast.classList.add("show");
-  setTimeout(() => {
+  clearTimeout(toastHideTimer);
+  toastHideTimer = setTimeout(() => {
     toast.classList.remove("show");
   }, 1800);
 }
@@ -407,7 +420,47 @@ function playPokemonCryAndSpeak(pokemon, explicitDescription = null) {
 // GRID, TEAM & FILTER CONTROLLERS
 // ==========================================
 
+function syncCollectionBadges() {
+  const caughtTotal = getCaughtCount();
+  const favTotal = getFavoriteCount();
+  const teamTotal = getTeamIds().length;
+
+  if (headerCaughtCount) {
+    headerCaughtCount.textContent = caughtTotal;
+  }
+
+  if (navTeamBadge) {
+    navTeamBadge.textContent = teamTotal;
+    navTeamBadge.classList.toggle("hidden", teamTotal === 0);
+  }
+  if (navFavBadge) {
+    navFavBadge.textContent = favTotal;
+    navFavBadge.classList.toggle("hidden", favTotal === 0);
+  }
+  if (navCaughtBadge) {
+    navCaughtBadge.textContent = caughtTotal;
+    navCaughtBadge.classList.toggle("hidden", caughtTotal === 0);
+  }
+}
+
+function syncCardTeamButtons() {
+  if (!gridContainer) return;
+  const teamIdSet = new Set(getTeamIds());
+  gridContainer.querySelectorAll(".add-team-btn").forEach((btn) => {
+    const id = Number(btn.dataset.id);
+    const inTeam = teamIdSet.has(id);
+    btn.classList.toggle("in-team", inTeam);
+    btn.setAttribute("aria-pressed", String(inTeam));
+    const icon = btn.querySelector("i");
+    const label = btn.querySelector("span");
+    if (icon) icon.className = `fa-solid ${inTeam ? "fa-check" : "fa-plus"}`;
+    if (label) label.textContent = inTeam ? "In Team" : "Add to Team";
+  });
+}
+
 async function updateTeamUI() {
+  syncCollectionBadges();
+  syncCardTeamButtons();
   try {
     const teamList = await hydrateTeam();
     renderTeamGrid(teamList, teamGrid, teamCount);
@@ -419,18 +472,98 @@ async function updateTeamUI() {
 }
 
 function refreshFilterIndicator() {
-  if (activeFilterIndicator) {
-    const hasActiveFilters =
-      filterState.type1 !== "all" ||
-      filterState.type2 !== "all" ||
-      filterState.gen !== "all";
+  const hasActiveFilters =
+    filterState.type1 !== "all" ||
+    filterState.type2 !== "all" ||
+    filterState.gen !== "all";
 
-    if (hasActiveFilters) {
-      activeFilterIndicator.classList.remove("hidden");
-    } else {
-      activeFilterIndicator.classList.add("hidden");
-    }
+  if (activeFilterIndicator) {
+    activeFilterIndicator.classList.toggle("hidden", !hasActiveFilters);
   }
+
+  const hasAnyCriteria = hasActiveFilters || Boolean(filterState.query.trim());
+  if (resetFiltersBtn) {
+    resetFiltersBtn.disabled = !hasAnyCriteria;
+  }
+}
+
+function resetDropdownUI(dropdownId, defaultValue, defaultLabel) {
+  const dropdown = document.getElementById(dropdownId);
+  if (!dropdown) return;
+  const trigger = dropdown.querySelector(".dropdown-trigger");
+  const label = dropdown.querySelector(".trigger-label");
+  if (label) label.textContent = defaultLabel;
+  if (trigger) trigger.className = "dropdown-trigger";
+  dropdown.querySelectorAll(".dropdown-option").forEach((opt) => {
+    opt.classList.toggle("active", opt.dataset.value === defaultValue);
+  });
+}
+
+function renderActiveFilterChips() {
+  refreshFilterIndicator();
+  if (!activeFilterChips) return;
+
+  const chips = [];
+  const rawQuery = filterState.query.trim();
+  if (rawQuery) {
+    chips.push({ key: "query", label: `Search: "${rawQuery}"` });
+  }
+  if (filterState.type1 !== "all") {
+    const type1Text = filterState.type1.charAt(0).toUpperCase() + filterState.type1.slice(1);
+    chips.push({ key: "type1", label: `Type 1: ${type1Text}`, typeColor: filterState.type1 });
+  }
+  if (filterState.type2 !== "all") {
+    const type2Text =
+      filterState.type2 === "none"
+        ? "Mono-type"
+        : filterState.type2.charAt(0).toUpperCase() + filterState.type2.slice(1);
+    chips.push({
+      key: "type2",
+      label: `Type 2: ${type2Text}`,
+      typeColor: filterState.type2 !== "none" ? filterState.type2 : null,
+    });
+  }
+  if (filterState.gen !== "all") {
+    chips.push({ key: "gen", label: `Gen ${filterState.gen}` });
+  }
+
+  if (chips.length === 0) {
+    activeFilterChips.innerHTML = "";
+    return;
+  }
+
+  activeFilterChips.innerHTML =
+    chips
+      .map(
+        (c) => `
+      <button type="button" class="filter-chip ${c.typeColor ? `type-${c.typeColor}` : ""}" data-clear-filter="${c.key}" title="Remove ${escapeHtml(c.label)}">
+        <span>${escapeHtml(c.label)}</span>
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+    `
+      )
+      .join("") +
+    (chips.length > 1
+      ? `<button type="button" class="filter-chip filter-chip-clear-all" data-clear-filter="all">Clear all</button>`
+      : "");
+}
+
+function resetAllFilters() {
+  clearTimeout(searchDebounceTimer);
+  setSearchLoading(false);
+  filterState.query = "";
+  filterState.type1 = "all";
+  filterState.type2 = "all";
+  filterState.gen = "all";
+
+  if (searchInput) searchInput.value = "";
+  syncSearchClearState();
+
+  resetDropdownUI("type-dropdown", "all", "Type 1: All");
+  resetDropdownUI("type2-dropdown", "all", "Type 2: All");
+  resetDropdownUI("gen-dropdown", "all", "All Generations");
+
+  applyCombinedFilters();
 }
 
 function reRenderGrid() {
@@ -609,14 +742,21 @@ function ensureGridSentinel() {
 async function applyCombinedFilters() {
   abortBackgroundOperations();
   const signal = createBackgroundSignal();
-  refreshFilterIndicator();
+  renderActiveFilterChips();
   scrollState.active = false;
-  gridContainer.innerHTML = `
-    <div class="search-loader-container">
-      <div class="pokeball-spinner"></div>
-      <span class="search-loader-text">Filtering Pokédex...</span>
-    </div>
-  `;
+  if (resultsCountBadge) {
+    resultsCountBadge.textContent = "Scanning Pokédex...";
+  }
+  if (spriteDisplayMode === "pixel") {
+    gridContainer.innerHTML = `
+      <div class="search-loader-container">
+        <div class="pokeball-spinner"></div>
+        <span class="search-loader-text">Filtering Pokédex...</span>
+      </div>
+    `;
+  } else {
+    renderSkeletonGrid(gridContainer, 8);
+  }
 
   try {
     let candidateList = [];
@@ -710,6 +850,9 @@ async function applyCombinedFilters() {
       gridContainer.innerHTML = filterState.query
         ? `<p class="status-message">No Pokémon found matching "${safeQuery}".</p>`
         : `<p class="status-message">No matching Pokémon found.</p>`;
+      if (resultsCountBadge) {
+        resultsCountBadge.textContent = "0 Pokémon";
+      }
       if (searchStatusLive) {
         searchStatusLive.textContent = filterState.query
           ? `No Pokémon found matching "${filterState.query}".`
@@ -737,6 +880,17 @@ async function applyCombinedFilters() {
       hasMore: true,
     };
 
+    const isUnfilteredAll =
+      !hasQuery &&
+      filterState.type1 === "all" &&
+      filterState.type2 === "all" &&
+      filterState.gen === "all";
+    if (resultsCountBadge) {
+      resultsCountBadge.textContent = isUnfilteredAll
+        ? `${uniqueIdentifiers.length.toLocaleString()} Entries`
+        : `${uniqueIdentifiers.length.toLocaleString()} Pokémon`;
+    }
+
     if (searchStatusLive) {
       searchStatusLive.textContent = `Showing ${uniqueIdentifiers.length} Pokémon`;
     }
@@ -754,6 +908,74 @@ async function applyCombinedFilters() {
 // ==========================================
 // MODAL CONTROLLERS & DATA DISPLAY
 // ==========================================
+
+function getModalNavNeighbors(pokemon) {
+  if (!pokemon) return { prevId: null, nextId: null, hasPrev: false, hasNext: false };
+
+  const list = scrollState.fullList || [];
+  const targetId = Number(pokemon.id);
+  const targetRaw = (pokemon.rawName || "").toLowerCase();
+
+  if (list.length > 0) {
+    const idx = list.findIndex((item) => {
+      if (typeof item === "number" || !isNaN(Number(item))) {
+        return Number(item) === targetId;
+      }
+      return String(item).toLowerCase() === targetRaw;
+    });
+
+    if (idx !== -1) {
+      const prevId = idx > 0 ? list[idx - 1] : null;
+      const nextId = idx < list.length - 1 ? list[idx + 1] : null;
+      return {
+        prevId,
+        nextId,
+        hasPrev: prevId !== null,
+        hasNext: nextId !== null,
+      };
+    }
+  }
+
+  // Fallback to National Dex 1..1025
+  if (!isNaN(targetId) && targetId >= 1 && targetId <= 1025) {
+    return {
+      prevId: targetId > 1 ? targetId - 1 : null,
+      nextId: targetId < 1025 ? targetId + 1 : null,
+      hasPrev: targetId > 1,
+      hasNext: targetId < 1025,
+    };
+  }
+
+  return { prevId: null, nextId: null, hasPrev: false, hasNext: false };
+}
+
+function toggleModalShiny() {
+  const primaryImg = document.getElementById("modal-primary-img");
+  if (!primaryImg) return;
+
+  const isCurrentlyShiny = primaryImg.src === primaryImg.dataset.shiny;
+  const targetSrc = isCurrentlyShiny ? primaryImg.dataset.normal : primaryImg.dataset.shiny;
+  const nextIsShiny = !isCurrentlyShiny;
+  primaryImg.src = targetSrc;
+
+  const shinyBtn = document.getElementById("modal-shiny-btn");
+  if (shinyBtn) {
+    shinyBtn.classList.toggle("active", nextIsShiny);
+    shinyBtn.setAttribute("aria-pressed", String(nextIsShiny));
+  }
+
+  // Pop animation
+  primaryImg.classList.remove("anim-shiny-sparkle");
+  void primaryImg.offsetWidth;
+  primaryImg.classList.add("anim-shiny-sparkle");
+
+  const wrapper = primaryImg.closest(".modal-image-wrapper");
+  if (wrapper) {
+    triggerShinySparkleBurst(wrapper);
+  }
+
+  showTeamToast(nextIsShiny ? "Shiny form revealed! ✨" : "Standard form restored");
+}
 
 async function openPokemonModal(identifier) {
   abortBackgroundOperations();
@@ -776,7 +998,9 @@ async function openPokemonModal(identifier) {
     }
 
     currentActivePokemon = fullPokemon;
-    renderPokemonModal(fullPokemon, modalContent, currentModalGame);
+    const navContext = getModalNavNeighbors(fullPokemon);
+    renderPokemonModal(fullPokemon, modalContent, currentModalGame, navContext);
+    if (modalContent) modalContent.scrollTop = 0;
     playPokemonCryAndSpeak(fullPokemon);
   } catch (err) {
     if (err.name === "AbortError") return;
@@ -787,6 +1011,16 @@ async function openPokemonModal(identifier) {
       renderError(`Could not load Pokémon details: ${err.message}`, modalContent);
     }
   }
+}
+
+function updateMovepoolTabCounts() {
+  if (!currentActivePokemon || !modalContent) return;
+  ["level-up", "machine", "egg", "tutor"].forEach((cat) => {
+    const badge = modalContent.querySelector(`[data-tab-count="${cat}"]`);
+    if (badge) {
+      badge.textContent = getFilteredMoves(currentActivePokemon, currentModalGame, cat).length;
+    }
+  });
 }
 
 function updateMovepoolTable() {
@@ -801,6 +1035,7 @@ function updateMovepoolTable() {
   );
 
   tbody.innerHTML = renderMoveTableRows(filteredMoves, currentMoveCategory);
+  updateMovepoolTabCounts();
 }
 
 // --- Favorites Loader & Unfavorite Handler ---
@@ -1032,7 +1267,57 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   updateTeamUI();
-  refreshFilterIndicator();
+  syncCollectionBadges();
+  renderActiveFilterChips();
+
+  if (resetFiltersBtn) {
+    resetFiltersBtn.addEventListener("click", () => {
+      resetAllFilters();
+    });
+  }
+
+  if (activeFilterChips) {
+    activeFilterChips.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-clear-filter]");
+      if (!chip) return;
+      const key = chip.dataset.clearFilter;
+      if (key === "all") {
+        resetAllFilters();
+        return;
+      }
+      if (key === "query") {
+        clearTimeout(searchDebounceTimer);
+        setSearchLoading(false);
+        filterState.query = "";
+        if (searchInput) searchInput.value = "";
+        syncSearchClearState();
+      } else if (key === "type1") {
+        filterState.type1 = "all";
+        resetDropdownUI("type-dropdown", "all", "Type 1: All");
+      } else if (key === "type2") {
+        filterState.type2 = "all";
+        resetDropdownUI("type2-dropdown", "all", "Type 2: All");
+      } else if (key === "gen") {
+        filterState.gen = "all";
+        resetDropdownUI("gen-dropdown", "all", "All Generations");
+      }
+      applyCombinedFilters();
+    });
+  }
+
+  if (headerDexPill) {
+    headerDexPill.addEventListener("click", () => {
+      if (navCaughtBtn) {
+        navCaughtBtn.click();
+      }
+    });
+  }
+
+  if (backToTopBtn && gridContainer) {
+    backToTopBtn.addEventListener("click", () => {
+      gridContainer.scrollTo({ top: 0, behavior: "smooth" });
+    });
+  }
 
   if (filterExpandBtn && filterDrawer) {
     filterExpandBtn.addEventListener("click", () => {
@@ -1104,9 +1389,12 @@ if (settingsModal) {
   });
 }
 
-// --- Main Grid Infinite Scroll ---
+// --- Main Grid Infinite Scroll & Back-to-Top ---
 if (gridContainer) {
   gridContainer.addEventListener("scroll", () => {
+    if (backToTopBtn) {
+      backToTopBtn.classList.toggle("hidden", gridContainer.scrollTop <= 500);
+    }
     if (
       gridContainer.scrollTop + gridContainer.clientHeight >=
       gridContainer.scrollHeight - 350
@@ -1121,6 +1409,9 @@ function syncSearchClearState() {
   const hasValue = Boolean(searchInput && searchInput.value.length > 0);
   if (searchClearBtn) {
     searchClearBtn.classList.toggle("hidden", !hasValue);
+  }
+  if (searchKbdHint) {
+    searchKbdHint.classList.toggle("hidden", hasValue);
   }
   const searchWrapper = searchInput?.closest(".search-box-wrapper");
   if (searchWrapper) {
@@ -1165,6 +1456,7 @@ if (gridContainer) {
       const isCaught = togglePokemonCaught(pokeId);
       caughtBtn.classList.toggle("active", isCaught);
       caughtBtn.title = isCaught ? "Identified / Caught" : "Mark Caught";
+      syncCollectionBadges();
       showTeamToast(isCaught ? "Marked as Caught! 🎯" : "Removed from Caught list");
       return;
     }
@@ -1181,19 +1473,31 @@ if (gridContainer) {
       if (icon) {
         icon.className = isFav ? "fa-solid fa-heart" : "fa-regular fa-heart";
       }
+      syncCollectionBadges();
       showTeamToast(isFav ? "Added to Favorites! ❤️" : "Removed from Favorites");
       return;
     }
 
-    // 3. Add to Team
-    if (e.target.classList.contains("add-team-btn")) {
-      const pokemonId = Number(e.target.dataset.id);
+    // 3. Add / Remove from Team Toggle
+    const addTeamBtn = e.target.closest(".add-team-btn");
+    if (addTeamBtn) {
+      e.stopPropagation();
+      const pokemonId = Number(addTeamBtn.dataset.id);
       const pokemon = fetchedCache.get(pokemonId);
+      const isCurrentlyInTeam = getTeamIds().includes(pokemonId);
+
+      if (isCurrentlyInTeam) {
+        removeFromTeam(pokemonId);
+        const labelName = pokemon ? pokemon.name.toUpperCase() : `#${pokemonId}`;
+        showTeamToast(`Removed ${labelName} from your team`);
+        updateTeamUI();
+        return;
+      }
 
       if (pokemon) {
         const result = addToTeam(pokemon);
         if (result.success) {
-          const card = e.target.closest(".pokemon-card");
+          const card = addTeamBtn.closest(".pokemon-card");
           if (card) {
             card.classList.remove("anim-team-added");
             void card.offsetWidth;
@@ -1284,24 +1588,25 @@ if (modalFloatingGame) {
 if (modalContent) {
   modalContent.addEventListener("click", (e) => {
     closeGameFabPopover();
-    // 1. Direct Artwork Click Shiny Toggle & Sparkle Burst
-    const primaryImg = e.target.closest("#modal-primary-img");
-    if (primaryImg) {
-      const isCurrentlyShiny = primaryImg.src === primaryImg.dataset.shiny;
-      const targetSrc = isCurrentlyShiny ? primaryImg.dataset.normal : primaryImg.dataset.shiny;
-      primaryImg.src = targetSrc;
 
-      // Pop animation
-      primaryImg.classList.remove("anim-shiny-sparkle");
-      void primaryImg.offsetWidth;
-      primaryImg.classList.add("anim-shiny-sparkle");
+    // 0. Prev / Next Pokémon Navigation
+    const prevBtn = e.target.closest("#modal-prev-btn");
+    if (prevBtn && !prevBtn.disabled && currentActivePokemon) {
+      const { prevId } = getModalNavNeighbors(currentActivePokemon);
+      if (prevId !== null) openPokemonModal(prevId);
+      return;
+    }
 
-      const wrapper = primaryImg.closest(".modal-image-wrapper");
-      if (wrapper) {
-        triggerShinySparkleBurst(wrapper);
-      }
+    const nextBtn = e.target.closest("#modal-next-btn");
+    if (nextBtn && !nextBtn.disabled && currentActivePokemon) {
+      const { nextId } = getModalNavNeighbors(currentActivePokemon);
+      if (nextId !== null) openPokemonModal(nextId);
+      return;
+    }
 
-      showTeamToast(!isCurrentlyShiny ? "Shiny form revealed! ✨" : "Standard form restored");
+    // 1. Direct Artwork or Shiny Pill Click Shiny Toggle & Sparkle Burst
+    if (e.target.closest("#modal-primary-img") || e.target.closest("#modal-shiny-btn")) {
+      toggleModalShiny();
       return;
     }
 
@@ -1311,11 +1616,15 @@ if (modalContent) {
       const id = Number(favBtn.dataset.id);
       const isFav = togglePokemonFavorite(id);
       favBtn.classList.toggle("active", isFav);
+      favBtn.setAttribute("aria-pressed", String(isFav));
       favBtn.title = isFav ? "Favorited" : "Favorite";
       const icon = favBtn.querySelector("i");
       if (icon) {
         icon.className = isFav ? "fa-solid fa-heart" : "fa-regular fa-heart";
       }
+      const labelSpan = favBtn.querySelector("span");
+      if (labelSpan) labelSpan.textContent = isFav ? "Saved" : "Favorite";
+
       const gridCardFavBtn = document.querySelector(`.pokemon-card[data-id="${id}"] .fav-btn`);
       if (gridCardFavBtn) {
         gridCardFavBtn.classList.toggle("active", isFav);
@@ -1323,6 +1632,7 @@ if (modalContent) {
         const gridIcon = gridCardFavBtn.querySelector("i");
         if (gridIcon) gridIcon.className = isFav ? "fa-solid fa-heart" : "fa-regular fa-heart";
       }
+      syncCollectionBadges();
       showTeamToast(isFav ? "Added to Favorites! ❤️" : "Removed from Favorites");
       return;
     }
@@ -1333,12 +1643,17 @@ if (modalContent) {
       const id = Number(caughtBtn.dataset.id);
       const isCaught = togglePokemonCaught(id);
       caughtBtn.classList.toggle("active", isCaught);
+      caughtBtn.setAttribute("aria-pressed", String(isCaught));
       caughtBtn.title = isCaught ? "Identified / Caught" : "Mark Caught";
+      const labelSpan = caughtBtn.querySelector("span");
+      if (labelSpan) labelSpan.textContent = isCaught ? "Caught" : "Mark Caught";
+
       const gridCardCaughtBtn = document.querySelector(`.pokemon-card[data-id="${id}"] .caught-btn`);
       if (gridCardCaughtBtn) {
         gridCardCaughtBtn.classList.toggle("active", isCaught);
         gridCardCaughtBtn.title = isCaught ? "Identified / Caught" : "Mark Caught";
       }
+      syncCollectionBadges();
       showTeamToast(isCaught ? "Marked as Caught! 🎯" : "Removed from Caught list");
       return;
     }
@@ -1346,22 +1661,26 @@ if (modalContent) {
     // 4. Fixed Bottom Action Bar: Add to Team / Remove from Team Toggle
     const teamBtn = e.target.closest("#modal-team-action");
     if (teamBtn && currentActivePokemon) {
-      const currentTeam = getTeam();
-      const inTeam = currentTeam.some((p) => p.id === currentActivePokemon.id);
+      const inTeam = getTeamIds().includes(Number(currentActivePokemon.id));
       const icon = teamBtn.querySelector("i");
+      const labelSpan = teamBtn.querySelector("span");
 
       if (inTeam) {
         removeFromTeam(currentActivePokemon.id);
         teamBtn.classList.remove("active");
+        teamBtn.setAttribute("aria-pressed", "false");
         teamBtn.title = "Add to Team";
         if (icon) icon.className = "fa-solid fa-user-plus";
+        if (labelSpan) labelSpan.textContent = "Add Team";
         showTeamToast(`Removed ${currentActivePokemon.name.toUpperCase()} from your team`);
       } else {
         const res = addToTeam(currentActivePokemon);
         if (res.success) {
           teamBtn.classList.add("active");
+          teamBtn.setAttribute("aria-pressed", "true");
           teamBtn.title = "In Team (Click to remove)";
           if (icon) icon.className = "fa-solid fa-user-check";
+          if (labelSpan) labelSpan.textContent = "In Team";
           showTeamToast(`Added ${currentActivePokemon.name.toUpperCase()} to your team!`);
         } else {
           showTeamToast(res.message);
@@ -1434,16 +1753,27 @@ if (navFavoritesBtn) {
   });
 }
 
-// Favorites List Unfavorite Delegation
+// Favorites List Click & Unfavorite Delegation
 if (favoritesGrid) {
   favoritesGrid.addEventListener("click", (e) => {
     const unfavBtn = e.target.closest(".fav-unfavorite-btn");
-    if (!unfavBtn) return;
-    const pokeId = Number(unfavBtn.dataset.id);
-    setPokemonFavorite(pokeId, false);
-    renderFavoritesModal();
-    reRenderGrid();
-    showTeamToast("Removed from Favorites");
+    if (unfavBtn) {
+      e.stopPropagation();
+      const pokeId = Number(unfavBtn.dataset.id);
+      setPokemonFavorite(pokeId, false);
+      renderFavoritesModal();
+      reRenderGrid();
+      syncCollectionBadges();
+      showTeamToast("Removed from Favorites");
+      return;
+    }
+
+    const favCard = e.target.closest(".fav-compact-card[data-id]");
+    if (favCard) {
+      const pokeId = Number(favCard.dataset.id);
+      if (favoritesModal) favoritesModal.classList.add("hidden");
+      openPokemonModal(pokeId);
+    }
   });
 }
 
@@ -1483,10 +1813,20 @@ if (navGameBtn) {
 // --- Team Modal Listeners ---
 if (teamGrid) {
   teamGrid.addEventListener("click", (e) => {
-    if (e.target.classList.contains("remove-btn")) {
-      const pokemonId = Number(e.target.dataset.id);
+    const removeBtn = e.target.closest(".remove-btn");
+    if (removeBtn) {
+      e.stopPropagation();
+      const pokemonId = Number(removeBtn.dataset.id);
       removeFromTeam(pokemonId);
       updateTeamUI();
+      return;
+    }
+
+    const teamCard = e.target.closest(".team-card[data-id]:not(.team-slot-empty)");
+    if (teamCard) {
+      const pokemonId = Number(teamCard.dataset.id);
+      if (teamModal) teamModal.classList.add("hidden");
+      openPokemonModal(pokemonId);
     }
   });
 }
@@ -1531,6 +1871,7 @@ if (pcUnmarkBtn) {
     closePCDrawer();
     renderPCStorageBox();
     reRenderGrid();
+    syncCollectionBadges();
   });
 }
 
@@ -1606,6 +1947,7 @@ if (confirmAcceptRelease && releaseConfirmDialog) {
     closePCDrawer();
     renderPCStorageBox();
     reRenderGrid();
+    syncCollectionBadges();
     showTeamToast("All Pokémon have been released!");
   });
 }
@@ -1814,6 +2156,52 @@ window.addEventListener("keydown", (e) => {
       searchInput.select();
     }
     return;
+  }
+
+  // 1b. ArrowLeft / ArrowRight navigation inside open Pokémon Detail Modal
+  if (
+    (e.key === "ArrowLeft" || e.key === "ArrowRight") &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    modalOverlay &&
+    !modalOverlay.classList.contains("hidden") &&
+    currentActivePokemon
+  ) {
+    const activeEl = document.activeElement;
+    const isTyping =
+      activeEl &&
+      (activeEl.tagName === "INPUT" ||
+        activeEl.tagName === "TEXTAREA" ||
+        activeEl.isContentEditable);
+    if (!isTyping) {
+      const { prevId, nextId } = getModalNavNeighbors(currentActivePokemon);
+      if (e.key === "ArrowLeft" && prevId !== null) {
+        e.preventDefault();
+        openPokemonModal(prevId);
+      } else if (e.key === "ArrowRight" && nextId !== null) {
+        e.preventDefault();
+        openPokemonModal(nextId);
+      }
+      return;
+    }
+  }
+
+  // 1c. Enter / Space on keyboard-focused interactive cards or artwork
+  if (e.key === "Enter" || e.key === " ") {
+    const activeEl = document.activeElement;
+    if (activeEl?.id === "modal-primary-img") {
+      e.preventDefault();
+      toggleModalShiny();
+      return;
+    }
+    if (
+      activeEl?.matches(".fav-compact-card[data-id], .team-card[data-id]:not(.team-slot-empty)")
+    ) {
+      e.preventDefault();
+      activeEl.click();
+      return;
+    }
   }
 
   // 2. "Escape" shortcut to dismiss topmost modal, dialog, drawer, or dropdown

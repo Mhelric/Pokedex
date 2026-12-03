@@ -302,6 +302,10 @@
   transform: scale(0.96);
 }
 
+#pokemon-modal .modal-bottom-details {
+  flex-shrink: 0;
+}
+
 /* Fixed Bottom Action Bar: Sits flush at the lowest part of the modal card */
 .modal-bottom-action-bar {
   position: sticky;
@@ -309,48 +313,60 @@
   left: 0;
   right: 0;
   width: 100%;
+  flex-shrink: 0;
   margin-top: auto;
   margin-bottom: 0;
   padding: 12px 20px max(12px, calc(12px + env(safe-area-inset-bottom, 0px))) 20px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 20px;
-  background: #ffffff;
+  gap: 12px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border-top: 1px solid #e2e8f0;
   z-index: 90;
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
 }
 
 .modal-action-btn {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
+  width: auto;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
   border: 1.5px solid #cbd5e1;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
   background: #ffffff;
-  color: #64748b;
+  color: #475569;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
+.modal-action-btn i {
+  font-size: 0.95rem;
+}
+
 .modal-action-btn:hover {
-  transform: scale(1.1);
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .modal-action-btn:active {
   transform: scale(0.95);
 }
 
-/* Caught active state: blue */
+/* Caught active state: emerald green */
 .modal-action-btn.caught.active {
-  background: #eff6ff;
-  border-color: #2563eb;
-  color: #2563eb;
+  background: #ecfdf5;
+  border-color: #16a34a;
+  color: #16a34a;
 }
 
 /* Favorite active state: red */
@@ -696,8 +712,15 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  pointer-events: none;
+  cursor: pointer;
   user-select: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.fav-compact-card:hover {
+  transform: translateY(-3px);
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
 }
 
 .fav-unfavorite-btn {
