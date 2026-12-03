@@ -3723,6 +3723,53 @@ body {
   }
 }
 
+/* Settings Action / Download APK Button */
+.settings-apk-btn {
+  text-decoration: none;
+  border-color: rgba(16, 185, 129, 0.35);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, #f8fafc 100%);
+}
+
+.settings-apk-btn:hover {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.settings-apk-btn > i:first-child {
+  color: #10b981;
+  font-size: 1.35rem;
+}
+
+.settings-apk-btn .settings-action-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-apk-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.settings-apk-version {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.15);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  line-height: 1.2;
+}
+
+.settings-apk-dl-icon {
+  color: #10b981 !important;
+  font-size: 0.95rem !important;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
 /* Global Keyboard Focus Ring Polish */
 button:focus-visible,
 [role="button"]:focus-visible,

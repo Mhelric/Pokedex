@@ -4,6 +4,11 @@
 
 import { fetchPokemonSummary } from "./api.js";
 
+const SCAN_API_URL =
+  typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.()
+    ? "https://pokedex-app-v01.vercel.app/api/scan"
+    : "/api/scan";
+
 let mediaStream = null;
 let activeScanController = null;
 
@@ -22,7 +27,7 @@ export function stopScanner() {
 export async function checkScannerAvailability() {
   const scanBtn = document.getElementById("nav-scan-btn");
   try {
-    const res = await fetch("/api/scan", { method: "HEAD" });
+    const res = await fetch(SCAN_API_URL, { method: "HEAD" });
     if (res.status === 404 && scanBtn) {
       scanBtn.style.display = "none";
     }
@@ -105,7 +110,7 @@ async function classifyWithGoogleLens(base64Image, statusElement) {
   statusElement.textContent = "🔍 Reverse searching with Google Lens...";
 
   try {
-    const response = await fetch("/api/scan", {
+    const response = await fetch(SCAN_API_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image: base64Image }),

@@ -3142,3 +3142,65 @@ body[data-theme="bloom"] {
 [data-theme="bloom"] .nav-count-badge {
   background: var(--bloom-accent-deep) !important;
 }
+
+/* --- Download Android APK Card Across Themes --- */
+[data-theme="classic-dark"] .settings-apk-btn {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, var(--dark-surface-elevated) 100%);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme="classic-dark"] .settings-apk-btn:hover {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #34d399;
+}
+
+[data-theme="classic-dark"] .settings-apk-btn > i:first-child,
+[data-theme="classic-dark"] .settings-apk-dl-icon {
+  color: #34d399 !important;
+}
+
+[data-theme="classic-dark"] .settings-apk-version {
+  background: rgba(16, 185, 129, 0.2);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+[data-theme="retro-gb"] .settings-apk-btn {
+  background: var(--gb-light) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  color: var(--gb-darkest) !important;
+  border-radius: 6px !important;
+}
+
+[data-theme="retro-gb"] .settings-apk-btn > i:first-child,
+[data-theme="retro-gb"] .settings-apk-dl-icon {
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .settings-action-text span.settings-apk-version {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+  border: 1px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+}
+
+[data-theme="bloom"] .settings-apk-btn {
+  background: linear-gradient(135deg, rgba(244, 114, 182, 0.12) 0%, var(--bloom-surface-soft) 100%) !important;
+  border: 1.5px solid var(--bloom-border) !important;
+}
+
+[data-theme="bloom"] .settings-apk-btn:hover {
+  background: #ffffff !important;
+  border-color: var(--bloom-accent) !important;
+}
+
+[data-theme="bloom"] .settings-apk-btn > i:first-child,
+[data-theme="bloom"] .settings-apk-dl-icon {
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .settings-apk-version {
+  background: var(--bloom-elevated) !important;
+  color: var(--bloom-accent-deep) !important;
+  border-color: var(--bloom-border) !important;
+}

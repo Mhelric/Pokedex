@@ -21,10 +21,10 @@
     <meta name="twitter:title" content="Pokédex — Retro PokéDex Explorer" />
     <meta name="twitter:description" content="Explore Pokémon generations with dynamic stats, evolution chains, audio cries, animated sprites and retro themes." />
     <meta name="twitter:image" content="https://pokedex-app-v01.vercel.app/og-image.png" />
-    <link rel="stylesheet" href="styles/main.css?v=12" />
-    <link rel="stylesheet" href="styles/retro-ui.css?v=12" />
-    <link rel="stylesheet" href="styles/themes.css?v=12" />
-    <link rel="stylesheet" href="styles/animations.css?v=12" />
+    <link rel="stylesheet" href="styles/main.css?v=13" />
+    <link rel="stylesheet" href="styles/retro-ui.css?v=13" />
+    <link rel="stylesheet" href="styles/themes.css?v=13" />
+    <link rel="stylesheet" href="styles/animations.css?v=13" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,10 +37,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
     <!-- Standard Browser Tab Favicon -->
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=12" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=12" />
-    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=12" />
-    <link rel="apple-touch-icon" href="icons/pokedex-icon-192.png?v=12" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=13" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=13" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=13" />
+    <link rel="apple-touch-icon" href="icons/pokedex-icon-192.png?v=13" />
 
 </head>
 <body>
@@ -102,7 +102,7 @@
                         <div class="settings-accordion-inner">
                             <div class="settings-legal-card">
                                 <div class="settings-credits-brand">
-                                    <img src="favicon.svg" alt="Pokédex App Logo" class="settings-credits-logo" />
+                                    <img src="favicon.svg?v=13" alt="Pokédex App Logo" class="settings-credits-logo" />
                                     <div class="settings-credits-brand-info">
                                         <span class="settings-credits-app-title">Pokédex</span>
                                         <span class="settings-credits-app-sub">Retro PokéDex Explorer</span>
@@ -145,16 +145,26 @@
                     </div>
                 </div>
 
-                <!-- Application Install Section -->
-                <div class="settings-section" id="pwa-install-section" style="display: none;">
-                    <span class="settings-label">Application</span>
-                    <button type="button" id="install-pwa-btn" class="settings-action-btn">
-                        <i class="fa-solid fa-download"></i>
+                <!-- Android APK Download Section -->
+                <div class="settings-section" id="apk-download-section">
+                    <span class="settings-label">Android App</span>
+                    <a
+                        href="https://github.com/Mhelric/Pokedex/releases/latest/download/Pokedex.apk"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        id="download-apk-btn"
+                        class="settings-action-btn settings-apk-btn"
+                    >
+                        <i class="fa-brands fa-android" aria-hidden="true"></i>
                         <div class="settings-action-text">
-                            <strong>Install Web App</strong>
-                            <span>Use as a standalone app on your home screen</span>
+                            <div class="settings-apk-title-row">
+                                <strong>Download Android APK</strong>
+                                <span id="apk-version-badge" class="settings-apk-version">Latest</span>
+                            </div>
+                            <span>Install Pokédex natively on Android</span>
                         </div>
-                    </button>
+                        <i class="fa-solid fa-download settings-apk-dl-icon" aria-hidden="true"></i>
+                    </a>
                 </div>
 
                 <div class="settings-section settings-accordion">
@@ -599,10 +609,10 @@
         </div>
     </nav>
 
-    <script type="module" src="js/app.js?v=12"></script>
+    <script type="module" src="js/app.js?v=13"></script>
     <!-- Before </body> -->
     <script>
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
         window.addEventListener('load', () => {
         navigator.serviceWorker
             .register('./sw.js')

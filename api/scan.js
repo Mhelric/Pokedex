@@ -77,6 +77,22 @@ async function getSpeciesNames() {
 }
 
 export default async function handler(req, res) {
+  const origin = req.headers.origin || req.headers.referer || "";
+  const isCapacitorOrigin =
+    origin === "https://localhost" ||
+    origin === "http://localhost" ||
+    origin === "capacitor://localhost";
+
+  if (isCapacitorOrigin) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Methods", "POST, HEAD, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+  }
+
+  if (req.method === "OPTIONS") {
+    return res.status(204).end();
+  }
+
   if (req.method === "HEAD") {
     return res.status(200).end();
   }
@@ -86,7 +102,6 @@ export default async function handler(req, res) {
   }
 
   // Security check: Origin / Referer validation
-  const origin = req.headers.origin || req.headers.referer || "";
   const host = req.headers.host || "";
   const isDev =
     process.env.NODE_ENV !== "production" ||
@@ -100,7 +115,7 @@ export default async function handler(req, res) {
     }
     const originHost = (origin.replace(/^https?:\/\//, "").split("/")[0] || "").split(":")[0];
     const expectedHost = host.split(":")[0];
-    if (originHost !== expectedHost && !originHost.endsWith(".vercel.app")) {
+    if (originHost !== expectedHost && !originHost.endsWith(".vercel.app") && !isCapacitorOrigin) {
       return res.status(403).json({ error: "Forbidden origin" });
     }
   } else {

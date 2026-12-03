@@ -3,3 +3,7 @@
 .vercel
 node_modules
 .env*
+www/
+*.apk
+*.jks
+*.keystore

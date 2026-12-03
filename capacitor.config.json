@@ -1,0 +1,8 @@
+{
+  "appId": "io.pokedex.app",
+  "appName": "Pokédex",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

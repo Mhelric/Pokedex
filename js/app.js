@@ -1269,6 +1269,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateTeamUI();
   syncCollectionBadges();
   renderActiveFilterChips();
+  initApkDownloadSection();
 
   if (resetFiltersBtn) {
     resetFiltersBtn.addEventListener("click", () => {
@@ -2091,36 +2092,27 @@ async function checkAndFillViewport() {
   }
 }
 
-let deferredInstallPrompt = null;
-const pwaInstallSection = document.getElementById("pwa-install-section");
-const installBtn = document.getElementById("install-pwa-btn");
+function initApkDownloadSection() {
+  const apkSection = document.getElementById("apk-download-section");
+  const versionBadge = document.getElementById("apk-version-badge");
+  if (!apkSection) return;
 
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  if (pwaInstallSection) {
-    pwaInstallSection.style.display = "flex";
+  if (window.Capacitor?.isNativePlatform?.()) {
+    apkSection.style.display = "none";
+    return;
   }
-});
 
-if (installBtn) {
-  installBtn.addEventListener("click", async () => {
-    if (!deferredInstallPrompt) return;
-    deferredInstallPrompt.prompt();
-    const { outcome } = await deferredInstallPrompt.userChoice;
-    if (outcome === "accepted" && pwaInstallSection) {
-      pwaInstallSection.style.display = "none";
-    }
-    deferredInstallPrompt = null;
-  });
+  fetch("https://api.github.com/repos/Mhelric/Pokedex/releases/latest")
+    .then((res) => (res.ok ? res.json() : null))
+    .then((data) => {
+      if (data?.tag_name && versionBadge) {
+        versionBadge.textContent = data.tag_name;
+      }
+    })
+    .catch(() => {
+      // Keep default "Latest" label if GitHub API is unreachable or no release exists yet
+    });
 }
-
-window.addEventListener("appinstalled", () => {
-  if (pwaInstallSection) {
-    pwaInstallSection.style.display = "none";
-  }
-  deferredInstallPrompt = null;
-});
 
 function applyTheme(themeName) {
   const activeTheme = themeName || "default";
