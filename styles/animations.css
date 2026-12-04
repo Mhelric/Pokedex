@@ -783,3 +783,16 @@
 .team-toast {
   z-index: 6000 !important;
 }
+
+/* Keep the ball sealed until it opens: the two flex halves can land on
+   fractional pixels (and wobble apart), leaving a hairline of the page
+   showing through the seam. Overlap them and fill the seam dark. */
+.pokeball-overlay {
+  background: #111827;
+}
+.pokeball-overlay.open {
+  background: transparent;
+}
+.pokeball-top {
+  margin-bottom: -1px;
+}
