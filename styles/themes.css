@@ -3204,3 +3204,120 @@ body[data-theme="bloom"] {
   color: var(--bloom-accent-deep) !important;
   border-color: var(--bloom-border) !important;
 }
+
+/* Native APK Update & Exit Modal Theme Overrides */
+[data-theme="classic-dark"] .apk-update-modal-card,
+[data-theme="classic-dark"] .apk-exit-modal-card {
+  background: var(--dark-surface) !important;
+  border-color: var(--dark-border) !important;
+  color: var(--dark-text) !important;
+}
+
+[data-theme="classic-dark"] .apk-update-title {
+  color: var(--dark-text) !important;
+}
+
+[data-theme="classic-dark"] .apk-update-desc,
+[data-theme="classic-dark"] .apk-exit-sub {
+  color: var(--dark-text-muted) !important;
+}
+
+[data-theme="classic-dark"] .apk-update-notes-wrap {
+  background: var(--dark-bg) !important;
+  border-color: var(--dark-border) !important;
+}
+
+[data-theme="classic-dark"] .apk-update-notes-list {
+  color: #cbd5e1 !important;
+}
+
+[data-theme="classic-dark"] .apk-update-secondary-btn {
+  background: var(--dark-surface-elevated) !important;
+  border-color: var(--dark-border) !important;
+  color: #e2e8f0 !important;
+}
+
+[data-theme="retro-gb"] .apk-update-banner {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+  border-bottom: 2px solid var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .apk-update-modal-card,
+[data-theme="retro-gb"] .apk-exit-modal-card {
+  background: var(--gb-lightest) !important;
+  border: 3px solid var(--gb-darkest) !important;
+  border-radius: 8px !important;
+  color: var(--gb-darkest) !important;
+  box-shadow: 6px 6px 0 var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .apk-update-title,
+[data-theme="retro-gb"] .apk-update-version-tag,
+[data-theme="retro-gb"] .apk-update-desc,
+[data-theme="retro-gb"] .apk-exit-sub,
+[data-theme="retro-gb"] .apk-update-notes-list {
+  color: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .apk-update-icon,
+[data-theme="retro-gb"] .apk-exit-icon,
+[data-theme="retro-gb"] .apk-update-notes-wrap {
+  background: var(--gb-light) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  color: var(--gb-darkest) !important;
+  border-radius: 6px !important;
+}
+
+[data-theme="retro-gb"] .apk-note-bullet {
+  background: var(--gb-darkest) !important;
+}
+
+[data-theme="retro-gb"] .apk-update-primary-btn,
+[data-theme="retro-gb"] .apk-exit-danger-btn {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+}
+
+[data-theme="retro-gb"] .apk-update-secondary-btn {
+  background: var(--gb-light) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  color: var(--gb-darkest) !important;
+  border-radius: 6px !important;
+}
+
+[data-theme="bloom"] .apk-update-banner {
+  background: linear-gradient(90deg, #ec4899 0%, #db2777 100%) !important;
+}
+
+[data-theme="bloom"] .apk-update-modal-card,
+[data-theme="bloom"] .apk-exit-modal-card {
+  background: linear-gradient(180deg, #ffffff 0%, var(--bloom-surface-soft) 100%) !important;
+  border: 1.5px solid var(--bloom-border) !important;
+}
+
+[data-theme="bloom"] .apk-update-icon {
+  background: var(--bloom-elevated) !important;
+  border-color: var(--bloom-border) !important;
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .apk-update-version-tag {
+  color: var(--bloom-accent-deep) !important;
+}
+
+[data-theme="bloom"] .apk-update-notes-wrap {
+  background: #fff5f8 !important;
+  border-color: var(--bloom-border) !important;
+}
+
+[data-theme="bloom"] .apk-note-bullet {
+  background: var(--bloom-accent) !important;
+}
+
+[data-theme="bloom"] .apk-update-primary-btn {
+  background: linear-gradient(135deg, #f472b6 0%, #db2777 100%) !important;
+  box-shadow: 0 6px 18px rgba(219, 39, 119, 0.3) !important;
+}

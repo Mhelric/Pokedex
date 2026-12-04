@@ -21,10 +21,10 @@
     <meta name="twitter:title" content="Pokédex — Retro PokéDex Explorer" />
     <meta name="twitter:description" content="Explore Pokémon generations with dynamic stats, evolution chains, audio cries, animated sprites and retro themes." />
     <meta name="twitter:image" content="https://pokedex-app-v01.vercel.app/og-image.png" />
-    <link rel="stylesheet" href="styles/main.css?v=14" />
-    <link rel="stylesheet" href="styles/retro-ui.css?v=14" />
-    <link rel="stylesheet" href="styles/themes.css?v=14" />
-    <link rel="stylesheet" href="styles/animations.css?v=14" />
+    <link rel="stylesheet" href="styles/main.css?v=15" />
+    <link rel="stylesheet" href="styles/retro-ui.css?v=15" />
+    <link rel="stylesheet" href="styles/themes.css?v=15" />
+    <link rel="stylesheet" href="styles/animations.css?v=15" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,10 +37,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
     <!-- Standard Browser Tab Favicon -->
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=14" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=14" />
-    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=14" />
-    <link rel="apple-touch-icon" href="icons/pokedex-icon-192.png?v=14" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=15" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=15" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=15" />
+    <link rel="apple-touch-icon" href="icons/pokedex-icon-192.png?v=15" />
 
 </head>
 <body>
@@ -57,6 +57,15 @@
       </div>
       <div class="pokeball-half pokeball-bottom"></div>
     </div>
+
+    <!-- Native APK Update Banner (MiruSync style) -->
+    <button type="button" id="apk-update-banner" class="apk-update-banner hidden" aria-label="Update available">
+        <span class="apk-update-banner-left">
+            <span class="apk-banner-icon" data-svg-icon="download"></span>
+            <span id="apk-update-banner-text">Update available</span>
+        </span>
+        <span class="apk-update-banner-cta">Tap to update</span>
+    </button>
 
     <header class="app-header">
         <div class="header-left">
@@ -102,7 +111,7 @@
                         <div class="settings-accordion-inner">
                             <div class="settings-legal-card">
                                 <div class="settings-credits-brand">
-                                    <img src="favicon.svg?v=13" alt="Pokédex App Logo" class="settings-credits-logo" />
+                                    <img src="favicon.svg?v=15" alt="Pokédex App Logo" class="settings-credits-logo" />
                                     <div class="settings-credits-brand-info">
                                         <span class="settings-credits-app-title">Pokédex</span>
                                         <span class="settings-credits-app-sub">Retro PokéDex Explorer</span>
@@ -145,7 +154,7 @@
                     </div>
                 </div>
 
-                <!-- Android APK Download Section -->
+                <!-- Android APK Download & Native Update Section -->
                 <div class="settings-section" id="apk-download-section">
                     <span class="settings-label">Android App</span>
                     <a
@@ -165,6 +174,22 @@
                         </div>
                         <i class="fa-solid fa-download settings-apk-dl-icon" aria-hidden="true"></i>
                     </a>
+
+                    <button
+                        type="button"
+                        id="native-update-check-btn"
+                        class="settings-action-btn settings-apk-btn hidden"
+                    >
+                        <i class="fa-brands fa-android" aria-hidden="true"></i>
+                        <div class="settings-action-text">
+                            <div class="settings-apk-title-row">
+                                <strong>Pokédex Android App</strong>
+                                <span id="native-apk-version-badge" class="settings-apk-version">v1.0.0</span>
+                            </div>
+                            <span id="native-apk-update-sub">Check for a newer APK release</span>
+                        </div>
+                        <span class="settings-apk-dl-icon native-refresh-slot" data-svg-icon="refresh"></span>
+                    </button>
                 </div>
 
                 <div class="settings-section settings-accordion">
@@ -578,6 +603,55 @@
                 </div>
             </div>
         </div>
+
+        <!-- In-App APK Update Popup Modal (MiruSync style) -->
+        <div id="apk-update-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="apk-update-title">
+            <div class="modal-card apk-update-modal-card">
+                <div class="apk-update-header">
+                    <div class="apk-update-header-left">
+                        <div class="apk-update-icon" data-svg-icon="sparkles"></div>
+                        <div>
+                            <h2 id="apk-update-title" class="apk-update-title">Update Available</h2>
+                            <p id="apk-update-version" class="apk-update-version-tag">v1.0.0</p>
+                        </div>
+                    </div>
+                    <button id="apk-update-close-btn" class="modal-close apk-modal-close" type="button" aria-label="Close update prompt">&times;</button>
+                </div>
+
+                <p class="apk-update-desc">
+                    A newer Pokédex APK is ready. Install it directly over your current app without losing your caught Pokémon, team, or favorites.
+                </p>
+
+                <div id="apk-update-notes-wrap" class="apk-update-notes-wrap hidden">
+                    <ul id="apk-update-notes" class="apk-update-notes-list"></ul>
+                </div>
+
+                <div class="apk-update-actions">
+                    <button type="button" id="apk-update-download-btn" class="apk-update-primary-btn">
+                        <span class="btn-svg-slot" data-svg-icon="download"></span>
+                        <span>Download &amp; Install Update</span>
+                    </button>
+                    <button type="button" id="apk-update-later-btn" class="apk-update-secondary-btn">Later</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Android Hardware Back Exit Confirmation Modal -->
+        <div id="apk-exit-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="apk-exit-title">
+            <div class="modal-card apk-exit-modal-card">
+                <div class="apk-update-header-left">
+                    <div class="apk-exit-icon" data-svg-icon="logout"></div>
+                    <div>
+                        <h2 id="apk-exit-title" class="apk-update-title">Exit Pokédex?</h2>
+                        <p class="apk-exit-sub">Are you sure you want to close the app?</p>
+                    </div>
+                </div>
+                <div class="apk-exit-actions">
+                    <button type="button" id="apk-exit-stay-btn" class="apk-update-secondary-btn">Stay</button>
+                    <button type="button" id="apk-exit-confirm-btn" class="apk-exit-danger-btn">Exit App</button>
+                </div>
+            </div>
+        </div>
     </main>
 
     <!-- Glassmorphic Fixed Bottom Action Bar with 5 Navigation Items -->
@@ -609,7 +683,7 @@
         </div>
     </nav>
 
-    <script type="module" src="js/app.js?v=14"></script>
+    <script type="module" src="js/app.js?v=15"></script>
     <!-- Before </body> -->
     <script>
     if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {

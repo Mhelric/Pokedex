@@ -4125,3 +4125,286 @@ button:focus-visible,
     min-height: 220px;
   }
 }
+
+/* ==========================================================================
+   14. NATIVE ANDROID APK UPDATE BANNER, POPUP MODAL & EXIT CONFIRMATION
+   ========================================================================== */
+.settings-apk-btn.hidden {
+  display: none !important;
+}
+
+.settings-apk-btn.is-checking .native-refresh-slot svg {
+  animation: spinInput 0.8s linear infinite;
+}
+
+.apk-update-banner {
+  width: 100%;
+  background: linear-gradient(90deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  border: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
+  padding: calc(7px + env(safe-area-inset-top, 0px)) max(1rem, env(safe-area-inset-right, 0px)) 7px max(1rem, env(safe-area-inset-left, 0px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+  z-index: 105;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
+}
+
+.apk-update-banner:hover {
+  background: linear-gradient(90deg, #0ea5e9 0%, #0284c7 100%);
+}
+
+.apk-update-banner.hidden {
+  display: none !important;
+}
+
+.apk-update-banner:not(.hidden) + .app-header {
+  padding-top: 0.65rem;
+  min-height: 56px;
+}
+
+.apk-update-banner-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.apk-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+#apk-update-banner-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.apk-update-banner-cta {
+  font-weight: 800;
+  text-decoration: underline;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.apk-update-modal-card {
+  max-width: 390px;
+  width: 100%;
+  padding: 22px 20px 20px 20px;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.apk-update-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.apk-update-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.apk-update-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #0284c7;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.apk-update-title {
+  margin: 0;
+  font-size: 1.04rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.apk-update-version-tag {
+  margin: 2px 0 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #0284c7;
+}
+
+.apk-modal-close {
+  position: static !important;
+  flex-shrink: 0;
+}
+
+.apk-update-desc,
+.apk-exit-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #475569;
+}
+
+.apk-update-notes-wrap {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+
+.apk-update-notes-wrap.hidden {
+  display: none;
+}
+
+.apk-update-notes-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: #334155;
+}
+
+.apk-update-notes-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.apk-note-bullet {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #0ea5e9;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
+
+.apk-update-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.apk-update-primary-btn,
+.apk-update-secondary-btn,
+.apk-exit-danger-btn {
+  font-family: inherit;
+  border-radius: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform 0.28s var(--ease-spring), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.apk-update-primary-btn {
+  width: 100%;
+  padding: 12px 16px;
+  border: none;
+  background: linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(14, 165, 233, 0.3);
+}
+
+.apk-update-primary-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(14, 165, 233, 0.38);
+}
+
+.apk-update-primary-btn:active,
+.apk-update-secondary-btn:active,
+.apk-exit-danger-btn:active {
+  transform: scale(0.95);
+  transition-duration: 0.1s;
+}
+
+.apk-update-secondary-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.apk-update-secondary-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.apk-exit-modal-card {
+  max-width: 340px;
+  width: 100%;
+  padding: 20px;
+  border-radius: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.apk-exit-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+
+.apk-exit-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.apk-exit-actions > button {
+  flex: 1;
+}
+
+.apk-exit-danger-btn {
+  padding: 10px 14px;
+  border: none;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+}
+
+.apk-exit-danger-btn:hover {
+  background: #dc2626;
+  transform: translateY(-1px);
+}

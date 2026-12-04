@@ -1,5 +1,5 @@
 // sw.js
-const SHELL_CACHE = "pokedex-shell-v22";
+const SHELL_CACHE = "pokedex-shell-v23";
 const API_CACHE = "pokedex-api-v1";
 const MAX_API_ENTRIES = 120;
 
@@ -15,6 +15,8 @@ const STATIC_ASSETS = [
   "./styles/themes.css",
   "./styles/animations.css",
   "./js/app.js",
+  "./js/app-version.js",
+  "./js/native-apk.js",
   "./js/api.js",
   "./js/icons.js",
   "./js/ui.js",

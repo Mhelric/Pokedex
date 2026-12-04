@@ -38,6 +38,7 @@ import {
 import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
 import { escapeHtml } from "./utils.js";
+import { initNativeApkFeatures } from "./native-apk.js";
 import {
   isPokemonCaught,
   setPokemonCaught,
@@ -1356,7 +1357,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   updateTeamUI();
   syncCollectionBadges();
   renderActiveFilterChips();
-  initApkDownloadSection();
+  initNativeApkFeatures({
+    dismissTopmostOverlay,
+    showToast: showTeamToast,
+  });
 
   if (resetFiltersBtn) {
     resetFiltersBtn.addEventListener("click", () => {
@@ -2189,28 +2193,6 @@ async function checkAndFillViewport() {
   }
 }
 
-function initApkDownloadSection() {
-  const apkSection = document.getElementById("apk-download-section");
-  const versionBadge = document.getElementById("apk-version-badge");
-  if (!apkSection) return;
-
-  if (window.Capacitor?.isNativePlatform?.()) {
-    apkSection.style.display = "none";
-    return;
-  }
-
-  fetch("https://api.github.com/repos/Mhelric/Pokedex/releases/latest")
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => {
-      if (data?.tag_name && versionBadge) {
-        versionBadge.textContent = data.tag_name;
-      }
-    })
-    .catch(() => {
-      // Keep default "Latest" label if GitHub API is unreachable or no release exists yet
-    });
-}
-
 function applyTheme(themeName) {
   const activeTheme = themeName || "default";
   if (activeTheme === "default") {
@@ -2224,6 +2206,99 @@ function applyTheme(themeName) {
   document.querySelectorAll('input[name="app-ui-theme"]').forEach((radio) => {
     radio.checked = radio.value === activeTheme;
   });
+}
+
+function dismissTopmostOverlay() {
+  // APK Update / Exit confirmation modals
+  const apkUpdateModal = document.getElementById("apk-update-modal");
+  if (apkUpdateModal && !apkUpdateModal.classList.contains("hidden")) {
+    window.__pokedexNative?.closeUpdateModal?.();
+    return true;
+  }
+
+  const apkExitModal = document.getElementById("apk-exit-modal");
+  if (apkExitModal && !apkExitModal.classList.contains("hidden")) {
+    window.__pokedexNative?.closeExitModal?.();
+    return true;
+  }
+
+  // Release confirmation dialog
+  if (releaseConfirmDialog && !releaseConfirmDialog.classList.contains("hidden")) {
+    releaseConfirmDialog.classList.add("hidden");
+    return true;
+  }
+
+  // PC Drawer
+  if (pcDrawerBackdrop && !pcDrawerBackdrop.classList.contains("hidden")) {
+    closePCDrawer();
+    return true;
+  }
+
+  // PC Filter / Gen Menus
+  if (pcGenMenu && !pcGenMenu.classList.contains("collapsed")) {
+    pcGenMenu.classList.add("collapsed");
+    return true;
+  }
+  if (pcFilterMenu && !pcFilterMenu.classList.contains("collapsed")) {
+    pcFilterMenu.classList.add("collapsed");
+    return true;
+  }
+
+  // Main Filter Drawer
+  if (filterDrawer && !filterDrawer.classList.contains("collapsed")) {
+    filterDrawer.classList.add("collapsed");
+    return true;
+  }
+
+  // Pokémon Detail Modal (dismiss open Game/Gen popover first, then modal)
+  if (modalOverlay && !modalOverlay.classList.contains("hidden")) {
+    const popover = modalFloatingGame?.querySelector("#game-fab-popover");
+    if (popover && !popover.classList.contains("collapsed")) {
+      closeGameFabPopover();
+      return true;
+    }
+    closePokemonModal();
+    return true;
+  }
+
+  // Scanner Modal
+  if (scannerModal && !scannerModal.classList.contains("hidden")) {
+    closeScanner();
+    return true;
+  }
+
+  // Caught / PC Box Modal
+  if (caughtModal && !caughtModal.classList.contains("hidden")) {
+    closePCDrawer();
+    caughtModal.classList.add("hidden");
+    return true;
+  }
+
+  // Favorites Modal
+  if (favoritesModal && !favoritesModal.classList.contains("hidden")) {
+    favoritesModal.classList.add("hidden");
+    return true;
+  }
+
+  // Team Modal
+  if (teamModal && !teamModal.classList.contains("hidden")) {
+    teamModal.classList.add("hidden");
+    return true;
+  }
+
+  // Minigame Modal
+  if (gameModal && !gameModal.classList.contains("hidden")) {
+    closeGameModal();
+    return true;
+  }
+
+  // Settings Modal
+  if (settingsModal && !settingsModal.classList.contains("hidden")) {
+    settingsModal.classList.add("hidden");
+    return true;
+  }
+
+  return false;
 }
 
 // ==========================================
@@ -2295,80 +2370,6 @@ window.addEventListener("keydown", (e) => {
 
   // 2. "Escape" shortcut to dismiss topmost modal, dialog, drawer, or dropdown
   if (e.key === "Escape") {
-    // Release confirmation dialog
-    if (releaseConfirmDialog && !releaseConfirmDialog.classList.contains("hidden")) {
-      releaseConfirmDialog.classList.add("hidden");
-      return;
-    }
-
-    // PC Drawer
-    if (pcDrawerBackdrop && !pcDrawerBackdrop.classList.contains("hidden")) {
-      closePCDrawer();
-      return;
-    }
-
-    // PC Filter / Gen Menus
-    if (pcGenMenu && !pcGenMenu.classList.contains("collapsed")) {
-      pcGenMenu.classList.add("collapsed");
-      return;
-    }
-    if (pcFilterMenu && !pcFilterMenu.classList.contains("collapsed")) {
-      pcFilterMenu.classList.add("collapsed");
-      return;
-    }
-
-    // Main Filter Drawer
-    if (filterDrawer && !filterDrawer.classList.contains("collapsed")) {
-      filterDrawer.classList.add("collapsed");
-      return;
-    }
-
-    // Pokémon Detail Modal (dismiss open Game/Gen popover first, then modal)
-    if (modalOverlay && !modalOverlay.classList.contains("hidden")) {
-      const popover = modalFloatingGame?.querySelector("#game-fab-popover");
-      if (popover && !popover.classList.contains("collapsed")) {
-        closeGameFabPopover();
-        return;
-      }
-      closePokemonModal();
-      return;
-    }
-
-    // Scanner Modal
-    if (scannerModal && !scannerModal.classList.contains("hidden")) {
-      closeScanner();
-      return;
-    }
-
-    // Caught / PC Box Modal
-    if (caughtModal && !caughtModal.classList.contains("hidden")) {
-      closePCDrawer();
-      caughtModal.classList.add("hidden");
-      return;
-    }
-
-    // Favorites Modal
-    if (favoritesModal && !favoritesModal.classList.contains("hidden")) {
-      favoritesModal.classList.add("hidden");
-      return;
-    }
-
-    // Team Modal
-    if (teamModal && !teamModal.classList.contains("hidden")) {
-      teamModal.classList.add("hidden");
-      return;
-    }
-
-    // Minigame Modal
-    if (gameModal && !gameModal.classList.contains("hidden")) {
-      closeGameModal();
-      return;
-    }
-
-    // Settings Modal
-    if (settingsModal && !settingsModal.classList.contains("hidden")) {
-      settingsModal.classList.add("hidden");
-      return;
-    }
+    dismissTopmostOverlay();
   }
 });
