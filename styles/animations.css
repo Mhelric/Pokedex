@@ -779,3 +779,7 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+.team-toast {
+  z-index: 6000 !important;
+}
