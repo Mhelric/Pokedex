@@ -386,6 +386,58 @@ function updateVoiceWaveUI(isSpeaking) {
   }
 }
 
+// ==========================================
+// NARRATOR VOICES (2 female, 2 male presets over the device's voices)
+// ==========================================
+const NARRATOR_PRESETS = {
+  nova: { gender: "female", rank: 0, pitch: 1.2, rate: 1.03 },
+  aria: { gender: "female", rank: 1, pitch: 1.0, rate: 0.94 },
+  dex: { gender: "male", rank: 0, pitch: 1.0, rate: 1.0 },
+  rex: { gender: "male", rank: 1, pitch: 0.7, rate: 0.9 },
+};
+const FEMALE_VOICE_HINTS = /female|samantha|zira|aria|jenny|karen|moira|tessa|victoria|fiona|serena|libby|sonia|natasha|susan|hazel|heera|michelle|emma|ava|allison|joanna|salli|kendra|kimberly|ivy|clara|ana\b/i;
+const MALE_VOICE_HINTS = /\bmale\b|david|mark|guy|ryan|daniel|alex\b|fred|christopher|eric|tom\b|oliver|thomas|aaron|arthur|george|james|matthew|joey|justin|brian|roger|steffan|william|liam/i;
+let narratorVoice = localStorage.getItem("narrator_voice") || "nova";
+
+function pickVoicesFor(gender) {
+  const voices = (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang?.toLowerCase().startsWith("en"));
+  const hint = gender === "female" ? FEMALE_VOICE_HINTS : MALE_VOICE_HINTS;
+  const other = gender === "female" ? MALE_VOICE_HINTS : FEMALE_VOICE_HINTS;
+  const matched = voices.filter((v) => hint.test(v.name) && !(gender === "female" ? false : /female/i.test(v.name)));
+  // Prefer natural/online voices first
+  matched.sort((a, b) => Number(/natural|online|neural|google/i.test(b.name)) - Number(/natural|online|neural|google/i.test(a.name)));
+  if (matched.length) return matched;
+  const neutral = voices.filter((v) => !other.test(v.name));
+  return neutral.length ? neutral : voices;
+}
+
+function applyNarratorVoice(utterance, presetKey) {
+  const preset = NARRATOR_PRESETS[presetKey] || NARRATOR_PRESETS.nova;
+  const candidates = pickVoicesFor(preset.gender);
+  const voice = candidates[preset.rank] || candidates[0];
+  if (voice) {
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+  }
+  // When the device has only one voice of this gender, pitch keeps the presets distinct
+  const sharedVoice = !candidates[preset.rank];
+  let pitch = preset.pitch;
+  if (sharedVoice && preset.rank === 1) pitch = preset.gender === "female" ? 0.95 : 0.6;
+  // No matching male voice: lower the pitch so it still reads as male
+  if (preset.gender === "male" && voice && !MALE_VOICE_HINTS.test(voice.name)) pitch = Math.min(pitch, 0.75);
+  utterance.pitch = pitch;
+  utterance.rate = preset.rate;
+}
+
+function previewNarratorVoice(presetKey) {
+  if (!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const names = { nova: "Nova", aria: "Aria", dex: "Dex", rex: "Rex" };
+  const u = new SpeechSynthesisUtterance(`Hi, I'm ${names[presetKey] || "your narrator"}. Pikachu. The Mouse Pokémon. Electric type.`);
+  applyNarratorVoice(u, presetKey);
+  window.speechSynthesis.speak(u);
+}
+
 function speakPokemonEntry(pokemon, explicitDescription = null) {
   // Guard: Never speak if the detail modal is closed
   if (!modalOverlay || modalOverlay.classList.contains("hidden")) return;
@@ -403,22 +455,7 @@ function speakPokemonEntry(pokemon, explicitDescription = null) {
   const textToRead = `${pokemon.name}. ${pokemon.genus}. ${typesText} type. ${cleanDescription}`;
 
   const utterance = new SpeechSynthesisUtterance(textToRead);
-  const voices = window.speechSynthesis.getVoices();
-  const selectedVoice =
-    voices.find(
-      (v) =>
-        v.lang.startsWith("en") &&
-        (v.name.includes("Google") ||
-          v.name.includes("Natural") ||
-          v.name.includes("Samantha"))
-    ) || voices.find((v) => v.lang.startsWith("en"));
-
-  if (selectedVoice) {
-    utterance.voice = selectedVoice;
-  }
-
-  utterance.pitch = 1.15;
-  utterance.rate = 1.0;
+  applyNarratorVoice(utterance, narratorVoice);
 
   utterance.onstart = () => updateVoiceWaveUI(true);
   utterance.onend = () => updateVoiceWaveUI(false);
@@ -1352,6 +1389,22 @@ document.addEventListener("DOMContentLoaded", async () => {
       window.speechSynthesis.getVoices();
     };
   }
+
+  document.querySelectorAll('input[name="narrator-voice"]').forEach((radio) => {
+    if (radio.value === narratorVoice) radio.checked = true;
+    radio.addEventListener("change", (e) => {
+      narratorVoice = e.target.value;
+      localStorage.setItem("narrator_voice", narratorVoice);
+      previewNarratorVoice(narratorVoice);
+    });
+  });
+  document.querySelectorAll(".voice-preview-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      previewNarratorVoice(btn.dataset.voice);
+    });
+  });
 
   // Set active radio based on stored sprite display mode
   document.querySelectorAll('input[name="display-sprite-mode"]').forEach((radio) => {
