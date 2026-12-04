@@ -1,6 +1,7 @@
 // ==========================================
 // CHIPTUNE: original 8-bit background loops, synthesized live with Web Audio
-// (square lead, pulse harmony, triangle bass, noise drums). No audio files.
+// (square lead, pulse harmony, triangle bass, noise drums), plus the app-wide
+// background song (audio/main-bg.mp3) at the bottom of this file.
 // ==========================================
 
 const MUTE_KEY = "quiz_music_muted";
@@ -196,6 +197,7 @@ export function playMusic(name) {
     return;
   }
   stopMusic(true);
+  duckBg(true);
   current = { name, step: 0, nextTime: ctx.currentTime + 0.05, timer: null };
   current.timer = setInterval(scheduler, 25);
   scheduler();
@@ -206,6 +208,7 @@ export function stopMusic(immediate = false) {
   if (!current) return;
   const old = current;
   current = null;
+  duckBg(false);
   if (immediate || !ctx) {
     clearInterval(old.timer);
     if (master) master.gain.value = 0;
@@ -223,6 +226,7 @@ export function setMusicMuted(value) {
   muted = Boolean(value);
   localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
   if (current) fadeTo(muted ? 0 : 0.55, 0.25);
+  updateBgGain(0.25);
   listeners.forEach((fn) => fn(muted));
 }
 
@@ -262,7 +266,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("visibilitychange", () => {
   if (!ctx) return;
   if (document.visibilityState === "hidden") ctx.suspend();
-  else if (current) ctx.resume();
+  else if (current || bgSource) ctx.resume();
 });
 
 // ==========================================
@@ -347,3 +351,66 @@ export function playSfx(name) {
   if (muted || !SFX[name] || !ensureSfx()) return;
   SFX[name]();
 }
+
+// ==========================================
+// MAIN BACKGROUND SONG: looped mp3 played quietly behind the whole app.
+// The file is 0.25s of silence, one 70.63s loop of the song (crossfaded into
+// itself), then a 1s copy of the loop's start. Any loop window of exactly
+// BG_LOOP_SECONDS inside that copy is seamless, so starting the window at
+// 0.5s keeps mp3 encoder delay and padding out of it.
+// ==========================================
+const BG_URL = "./audio/main-bg.mp3";
+const BG_LOOP_SECONDS = 70.63;
+const BG_VOLUME = 0.22;
+let bgGain = null;
+let bgSource = null;
+let bgDucked = false;
+let bgLoading = false;
+
+function bgTarget() {
+  return muted || bgDucked ? 0 : BG_VOLUME;
+}
+
+function updateBgGain(seconds = 0.6) {
+  if (!bgGain) return;
+  const now = ctx.currentTime;
+  bgGain.gain.cancelScheduledValues(now);
+  bgGain.gain.setValueAtTime(bgGain.gain.value, now);
+  bgGain.gain.linearRampToValueAtTime(bgTarget(), now + seconds);
+}
+
+function duckBg(on) {
+  bgDucked = on;
+  updateBgGain(on ? 0.3 : 1.2);
+}
+
+async function startBgMusic() {
+  if (bgSource || bgLoading || !ensureContext()) return;
+  bgLoading = true;
+  try {
+    if (ctx.state === "suspended") await ctx.resume();
+    const res = await fetch(BG_URL);
+    const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+    const loopStart = 0.5;
+    bgGain = ctx.createGain();
+    bgGain.gain.value = 0;
+    bgGain.connect(ctx.destination);
+    bgSource = ctx.createBufferSource();
+    bgSource.buffer = buffer;
+    bgSource.loop = true;
+    bgSource.loopStart = loopStart;
+    bgSource.loopEnd = loopStart + BG_LOOP_SECONDS;
+    bgSource.connect(bgGain);
+    bgSource.start(0, 0.25);
+    updateBgGain(2);
+  } catch (err) {
+    console.warn("Background music unavailable", err);
+  } finally {
+    bgLoading = false;
+  }
+}
+
+// Browsers only allow audio after a user gesture: start on the first one
+["pointerdown", "keydown", "touchstart"].forEach((type) =>
+  document.addEventListener(type, startBgMusic, { once: true, passive: true })
+);
