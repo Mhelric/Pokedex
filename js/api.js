@@ -443,7 +443,7 @@ export function parseEvolutionDetails(detailsList) {
       if (d.known_move_type) parts.push(`Knows ${formatPokemonName(d.known_move_type.name)}-type move`);
       if (d.held_item) parts.push(`Hold ${formatItemName(d.held_item.name)}`);
       if (d.time_of_day) parts.push(`(${d.time_of_day})`);
-      if (d.location) parts.push(`at ${formatPokemonName(d.location.name)}`);
+      if (d.location) parts.push(`at ${formatItemName(d.location.name)}`);
       if (parts.length === 0) parts.push("Level up");
     } else if (triggerName === "use-item") {
       parts.push(d.item ? `Use ${formatItemName(d.item.name)}` : "Use item");
@@ -490,8 +490,27 @@ export function parseEvolutionDetails(detailsList) {
     if (text) uniqueConditions.add(text);
   });
 
-  return Array.from(uniqueConditions).join(" / ");
+  // Many games list one location each (e.g. Leafeon's Moss Rock spots);
+  // collapse them so the label stays short.
+  const all = Array.from(uniqueConditions);
+  const locationOnes = all.filter((c) => /^(Level up )?at /.test(c));
+  if (locationOnes.length > 1) {
+    const rest = all.filter((c) => !locationOnes.includes(c));
+    return ["Level up at a special location", ...rest].join(" / ");
+  }
+  return all.join(" / ");
 }
+
+// Clearer labels for evolutions whose PokeAPI data is a long list of places
+const SPECIAL_EVO_LABELS = {
+  leafeon: "Level up near a Moss Rock / Use Leaf Stone",
+  glaceon: "Level up near an Ice Rock / Use Ice Stone",
+  magnezone: "Level up in a magnetic field / Use Thunder Stone",
+  probopass: "Level up in a magnetic field / Use Thunder Stone",
+  vikavolt: "Level up in a magnetic field / Use Thunder Stone",
+  crabominable: "Level up at Mount Lanakila / Use Ice Stone",
+  sylveon: "Affection or High Friendship + knows a Fairy move"
+};
 
 function getEvolutionItemName(detailsList) {
   const d = (detailsList || []).find((x) => x.item || x.held_item);
@@ -502,7 +521,8 @@ function parseEvolutionChain(chainNode) {
   const result = {
     speciesName: chainNode.species.name,
     speciesUrl: chainNode.species.url,
-    evolutionRequirement: parseEvolutionDetails(chainNode.evolution_details),
+    evolutionRequirement:
+      SPECIAL_EVO_LABELS[chainNode.species.name] || parseEvolutionDetails(chainNode.evolution_details),
     evolutionItem: getEvolutionItemName(chainNode.evolution_details),
     evolvesTo: [],
     battleForms: []
