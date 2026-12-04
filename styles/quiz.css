@@ -606,7 +606,3 @@
 .qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(5) { transition-delay: 0.48s; }
 .qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(6) { transition-delay: 0.6s; }
 .qh-choice-wtp:focus-visible .qh-silhouette { filter: none; opacity: 1; }
-@media (hover: none) {
-  /* Touch screens can't hover: show the sprites */
-  .qh-art-grid .px-sprite, .qh-silhouette { filter: none; opacity: 1; transform: none; }
-}
