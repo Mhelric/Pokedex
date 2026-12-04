@@ -4,7 +4,7 @@
 // ==========================================
 
 import { escapeHtml } from "./utils.js";
-import { playMusic, stopMusic, musicToggleHtml, playSfx } from "./chiptune.js";
+import { playGenPlaylist, stopMusic, musicToggleHtml, playSfx } from "./chiptune.js";
 
 const GENS = [
   { gen: 1, region: "Kanto", start: 1, end: 151 },
@@ -307,7 +307,7 @@ async function startRun(resume = null) {
   }
   startTimer();
   saveRun();
-  playMusic("rush");
+  playGenPlaylist(state.gens);
 }
 
 function renderGame() {

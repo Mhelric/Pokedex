@@ -832,3 +832,11 @@
   font-size: 0.74rem;
   color: #64748b;
 }
+/* Settings: sound on/off button (a <button>, so reset native styles) */
+.settings-sound-btn {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.settings-sound-btn.muted i { opacity: 0.55; }

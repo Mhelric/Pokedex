@@ -1,5 +1,5 @@
 // sw.js
-const SHELL_CACHE = "pokedex-shell-v49";
+const SHELL_CACHE = "pokedex-shell-v50";
 const API_CACHE = "pokedex-api-v1";
 const MAX_API_ENTRIES = 120;
 
@@ -26,7 +26,7 @@ const STATIC_ASSETS = [
   "./js/minigame.js",
   "./js/dexrush.js",
   "./js/chiptune.js",
-  "./audio/main-bg.mp3",
+  "./audio/main-bg.webm",
   "./js/scanner.js",
   "./js/utils.js",
   "./data/pokedex_directory.json",

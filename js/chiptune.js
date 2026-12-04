@@ -205,7 +205,11 @@ export function playMusic(name) {
 }
 
 export function stopMusic(immediate = false) {
-  if (!current) return;
+  if (!current) {
+    stopPlaylist(immediate);
+    return;
+  }
+  stopPlaylist(immediate);
   const old = current;
   current = null;
   duckBg(false);
@@ -227,6 +231,7 @@ export function setMusicMuted(value) {
   localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
   if (current) fadeTo(muted ? 0 : 0.55, 0.25);
   updateBgGain(0.25);
+  if (playlist) playlist.audio.muted = muted;
   listeners.forEach((fn) => fn(muted));
 }
 
@@ -250,6 +255,8 @@ export function syncMusicToggles() {
     btn.title = muted ? "Sound off" : "Sound on";
     const icon = btn.querySelector("i");
     if (icon) icon.className = `fa-solid ${muted ? "fa-volume-xmark" : "fa-music"}`;
+    const label = btn.querySelector("[data-music-toggle-label]");
+    if (label) label.textContent = muted ? "Music & sounds off" : "Music & sounds on";
   });
 }
 
@@ -265,8 +272,13 @@ document.addEventListener("click", (e) => {
 // Pause when the app goes to the background
 document.addEventListener("visibilitychange", () => {
   if (!ctx) return;
-  if (document.visibilityState === "hidden") ctx.suspend();
-  else if (current || bgSource) ctx.resume();
+  if (document.visibilityState === "hidden") {
+    ctx.suspend();
+    playlist?.audio.pause();
+  } else {
+    if (current || bgSource) ctx.resume();
+    playlist?.audio.play().catch(() => {});
+  }
 });
 
 // ==========================================
@@ -359,7 +371,7 @@ export function playSfx(name) {
 // BG_LOOP_SECONDS inside that copy is seamless, so starting the window at
 // 0.5s keeps mp3 encoder delay and padding out of it.
 // ==========================================
-const BG_URL = "./audio/main-bg.mp3";
+const BG_URL = "./audio/main-bg.webm";
 const BG_LOOP_SECONDS = 70.63;
 const BG_VOLUME = 0.22;
 let bgGain = null;
@@ -414,3 +426,63 @@ async function startBgMusic() {
 ["pointerdown", "keydown", "touchstart"].forEach((type) =>
   document.addEventListener(type, startBgMusic, { once: true, passive: true })
 );
+
+// ==========================================
+// GENERATION PLAYLIST: one Opus track per generation (audio/gen/gen-N.webm),
+// all loudness-matched to -18 LUFS. Plays the picked gens in order, one after
+// another, and loops back to the first; a single gen just repeats.
+// ==========================================
+const GEN_VOLUME = 0.5;
+let playlist = null; // { gens, index, audio }
+
+function playGenTrack() {
+  const { gens, index, audio } = playlist;
+  audio.src = `./audio/gen/gen-${gens[index]}.webm`;
+  audio.play().catch(() => {});
+}
+
+export function playGenPlaylist(gens) {
+  const list = [...gens].map(Number).filter((g) => g >= 1 && g <= 9).sort((a, b) => a - b);
+  if (!list.length) return;
+  if (playlist && playlist.gens.join() === list.join()) {
+    playlist.audio.play().catch(() => {});
+    return;
+  }
+  stopMusic(true);
+  duckBg(true);
+  const audio = new Audio();
+  audio.preload = "auto";
+  audio.volume = GEN_VOLUME;
+  audio.muted = muted;
+  audio.loop = list.length === 1;
+  playlist = { gens: list, index: 0, audio };
+  audio.addEventListener("ended", () => {
+    if (!playlist || playlist.audio !== audio) return;
+    playlist.index = (playlist.index + 1) % playlist.gens.length;
+    playGenTrack();
+  });
+  playGenTrack();
+}
+
+function stopPlaylist(immediate = false) {
+  if (!playlist) return;
+  const { audio } = playlist;
+  playlist = null;
+  duckBg(false);
+  if (immediate) {
+    audio.pause();
+    audio.removeAttribute("src");
+    return;
+  }
+  const start = audio.volume;
+  let step = 0;
+  const fade = setInterval(() => {
+    step++;
+    audio.volume = Math.max(0, start * (1 - step / 8));
+    if (step >= 8) {
+      clearInterval(fade);
+      audio.pause();
+      audio.removeAttribute("src");
+    }
+  }, 45);
+}
