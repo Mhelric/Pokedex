@@ -4796,3 +4796,16 @@ button:focus-visible,
   width: auto !important;
   align-items: center !important;
 }
+
+/* Modals always sit above the bottom nav and fit the screen, scrolling inside */
+.modal-overlay {
+  z-index: 5000 !important;
+}
+#settings-modal .modal-card {
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  margin: auto;
+}
+#settings-modal.modal-overlay {
+  align-items: center;
+}
