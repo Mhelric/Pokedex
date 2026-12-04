@@ -515,3 +515,5 @@
 @media (prefers-reduced-motion: reduce) {
   .qh-choice, .rush-tick, .rush-cell.found, .rush-timer.low { animation: none !important; }
 }
+
+.qh-primary { white-space: nowrap; flex-shrink: 0; }
