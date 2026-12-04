@@ -431,7 +431,9 @@ function applyNarratorVoice(utterance, presetKey) {
 
 // Android WebView has no speechSynthesis, so the APK speaks through the
 // native text-to-speech plugin instead (same presets, pitch/rate only).
-const NativeTTS = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.registerPlugin?.("TextToSpeech") : null;
+// No bundler here, so @capacitor/core's registerPlugin() doesn't exist: native
+// plugins are only reachable through the bridge's Capacitor.Plugins proxies.
+const NativeTTS = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.Plugins?.TextToSpeech || null : null;
 let nativeSpeaking = false;
 let nativeSpeechId = 0;
 
