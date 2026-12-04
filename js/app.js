@@ -762,6 +762,23 @@ function reRenderGrid() {
     gridContainer.classList.toggle("pc-box-layout", spriteDisplayMode === "pixel");
   }
   if (currentDisplayedPokemon.length > 0) {
+    // Rebuilding hundreds of scrolled-in cards (and refetching all their
+    // images) at once is what made switching sprite modes lag. Keep only the
+    // first screenful and let infinite scroll bring the rest back lazily.
+    const keep = getScrollBatchSize() * 2;
+    if (scrollState.active && currentDisplayedPokemon.length > keep) {
+      const last = currentDisplayedPokemon[keep - 1];
+      const ids = [last.rawName, last.name, last.id, String(last.id)];
+      const idx = (scrollState.fullList || []).findIndex((x) => ids.includes(x));
+      if (idx >= 0) {
+        abortBackgroundOperations();
+        scrollState.loading = false;
+        currentDisplayedPokemon = currentDisplayedPokemon.slice(0, keep);
+        scrollState.currentIndex = idx + 1;
+        scrollState.hasMore = idx + 1 < scrollState.fullList.length;
+        gridContainer.scrollTop = 0;
+      }
+    }
     renderPokemonGrid(currentDisplayedPokemon, gridContainer, spriteDisplayMode, false);
     ensureGridSentinel();
   }
