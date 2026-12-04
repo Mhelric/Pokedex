@@ -3,6 +3,17 @@
 // ==========================================
 
 import { fetchPokemonSummary } from "./api.js";
+import { svgIcon } from "./icons.js";
+import { escapeHtml } from "./utils.js";
+
+function setScannerStatus(statusElement, iconName, message) {
+  if (!statusElement) return;
+  if (!iconName) {
+    statusElement.textContent = message;
+    return;
+  }
+  statusElement.innerHTML = `${svgIcon(iconName, "scanner-status-icon")}<span>${escapeHtml(message)}</span>`;
+}
 
 const SCAN_API_URL =
   typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.()
@@ -63,7 +74,7 @@ export async function startCameraStream(videoElement, statusElement) {
     statusElement.textContent = "Point camera at any Pokémon photo, card, or plushie and tap Scan!";
   } catch (error) {
     console.error("Camera access error:", error);
-    statusElement.textContent = "⚠️ Camera unavailable. Upload an image file below.";
+    setScannerStatus(statusElement, "warning", "Camera unavailable. Upload an image file below.");
   }
 }
 
@@ -107,7 +118,7 @@ async function classifyWithGoogleLens(base64Image, statusElement) {
   const scanBtn = document.getElementById("capture-scan-btn");
   if (scanBtn) scanBtn.disabled = true;
 
-  statusElement.textContent = "🔍 Reverse searching with Google Lens...";
+  setScannerStatus(statusElement, "search", "Reverse searching with Google Lens...");
 
   try {
     const response = await fetch(SCAN_API_URL, {
@@ -127,18 +138,18 @@ async function classifyWithGoogleLens(base64Image, statusElement) {
     const pokemonName = data.pokemon;
 
     if (!pokemonName || pokemonName === "none") {
-      statusElement.textContent = "❓ No Pokémon detected. Center the target and try again!";
+      setScannerStatus(statusElement, "question", "No Pokémon detected. Center the target and try again!");
       return null;
     }
 
-    statusElement.textContent = `🎯 Identified: ${pokemonName.toUpperCase()}! Fetching Dex Entry...`;
+    setScannerStatus(statusElement, "pokeball", `Identified: ${pokemonName.toUpperCase()}! Fetching Dex Entry...`);
     return await fetchPokemonSummary(pokemonName, signal);
   } catch (err) {
     if (signal.aborted || err.name === "AbortError") {
       return null;
     }
     console.error("Scanner Error:", err);
-    statusElement.textContent = `❌ Scan failed: ${err.message}`;
+    setScannerStatus(statusElement, "error", `Scan failed: ${err.message}`);
     return null;
   } finally {
     if (scanBtn) scanBtn.disabled = false;
@@ -150,7 +161,7 @@ async function classifyWithGoogleLens(base64Image, statusElement) {
 
 export async function captureAndScanFrame(videoElement, canvasElement, statusElement) {
   if (!videoElement || !videoElement.videoWidth) {
-    statusElement.textContent = "⚠️ Camera feed not ready.";
+    setScannerStatus(statusElement, "warning", "Camera feed not ready.");
     return null;
   }
 
@@ -186,13 +197,13 @@ export async function scanUploadedFile(fileObject, statusElement) {
         resolve(scannedPokemon);
       };
       img.onerror = () => {
-        statusElement.textContent = "⚠️ Failed to process image file.";
+        setScannerStatus(statusElement, "warning", "Failed to process image file.");
         resolve(null);
       };
       img.src = reader.result;
     };
     reader.onerror = () => {
-      statusElement.textContent = "⚠️ Failed to read uploaded file.";
+      setScannerStatus(statusElement, "warning", "Failed to read uploaded file.");
       resolve(null);
     };
     reader.readAsDataURL(fileObject);

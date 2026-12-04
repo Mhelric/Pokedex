@@ -109,15 +109,15 @@ export async function getJSON(url, signal = null) {
 
 /**
  * Normalizes a string for accent-insensitive, punctuation-insensitive search.
- * Converts ♀ -> "f" and ♂ -> "m" before stripping non-alphanumerics so
- * "nidoran♀", "farfetch'd", "mr. mime", and "flabébé" match cleanly.
+ * Converts female/male symbols to "f"/"m" before stripping non-alphanumerics so
+ * nidoran female/male, "farfetch'd", "mr. mime", and "flabebe" match cleanly.
  */
 export function normalizeSearchString(str) {
   if (!str) return "";
   return String(str)
     .toLowerCase()
-    .replace(/♀/g, "f")
-    .replace(/♂/g, "m")
+    .replace(/\u2640/g, "f")
+    .replace(/\u2642/g, "m")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]/g, "");
@@ -133,6 +133,164 @@ export function fixSpriteUrl(url) {
     "https://raw.githubusercontent.com/PokeAPI/sprites/master/",
     "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/"
   );
+}
+
+/**
+ * Normalizes a PokeAPI raw form/species name to a Pokemon Showdown sprite slug.
+ * e.g., "charizard-mega-x" -> "charizard-megax", "mr-mime" -> "mrmime"
+ */
+export function toShowdownSpriteSlug(rawName) {
+  if (!rawName) return "";
+  let slug = String(rawName).toLowerCase().trim();
+  slug = slug.replace(/-mega-([xy])$/, "-mega$1");
+  const hyphenIdx = slug.indexOf("-");
+  if (hyphenIdx === -1) {
+    return slug.replace(/[^a-z0-9]/g, "");
+  }
+  const base = slug.slice(0, hyphenIdx).replace(/[^a-z0-9]/g, "");
+  const suffix = slug.slice(hyphenIdx + 1).replace(/[^a-z0-9]/g, "");
+  // Single-species hyphenated names use no hyphen on Showdown (mr-mime -> mrmime)
+  const formPrefixes = new Set([
+    "mega", "megax", "megay", "gmax", "alola", "galar", "hisui", "paldea",
+    "primal", "origin", "therian", "incarnate", "black", "white", "ash",
+    "blade", "shield", "resolute", "pirouette", "unbound", "complete", "10",
+    "dusk", "dawn", "ultra", "crowned", "eternamax", "rapidstrike", "ice",
+    "shadow", "bloodmoon", "hearthflame", "wellspring", "cornerstone", "terastal", "stellar"
+  ]);
+  if (formPrefixes.has(suffix)) {
+    return `${base}-${suffix}`;
+  }
+  return `${base}${suffix}`;
+}
+
+/**
+ * Builds a pipe-delimited multi-tier fallback URL chain so sprites never break
+ * across Gen 1-9, alternate forms, or spotty mobile CDNs.
+ */
+export function buildSpriteFallbacks(pokemonOrId, mode = "artwork", rawName = "") {
+  const isObj = typeof pokemonOrId === "object" && pokemonOrId !== null;
+  const id = isObj ? pokemonOrId.id : pokemonOrId;
+  const speciesId = isObj ? pokemonOrId.speciesId : null;
+  const effectiveRawName = rawName || (isObj ? pokemonOrId.rawName || pokemonOrId.speciesName : "");
+  const baseSpeciesName = isObj ? pokemonOrId.speciesName || "" : "";
+  const showdownSlug = toShowdownSpriteSlug(effectiveRawName);
+  const baseShowdownSlug = toShowdownSpriteSlug(baseSpeciesName);
+  const numId = Number(id);
+  const hasId = id !== null && id !== undefined && !isNaN(numId) && numId > 0;
+  const numSpeciesId = Number(speciesId);
+  const hasBaseSpeciesId =
+    speciesId !== null && speciesId !== undefined && !isNaN(numSpeciesId) && numSpeciesId > 0 && numSpeciesId !== numId;
+
+  const jBase = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
+  const rawBase = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
+
+  const candidates = [];
+  const push = (url) => {
+    if (url && typeof url === "string") {
+      candidates.push(fixSpriteUrl(url));
+    }
+  };
+
+  if (mode === "animated") {
+    if (isObj) {
+      push(pokemonOrId.animatedImage);
+      push(pokemonOrId.officialArtwork);
+      push(pokemonOrId.homeArtwork);
+      push(pokemonOrId.sprite);
+    }
+    if (hasId) {
+      push(`${jBase}/other/showdown/${id}.gif`);
+      push(`${jBase}/other/official-artwork/${id}.png`);
+      push(`${jBase}/other/home/${id}.png`);
+      push(`${jBase}/${id}.png`);
+    }
+    if (hasBaseSpeciesId) {
+      push(`${jBase}/other/showdown/${numSpeciesId}.gif`);
+      push(`${jBase}/other/official-artwork/${numSpeciesId}.png`);
+      push(`${jBase}/other/home/${numSpeciesId}.png`);
+      push(`${jBase}/${numSpeciesId}.png`);
+    }
+    if (hasId) {
+      candidates.push(`${rawBase}/other/official-artwork/${id}.png`);
+    }
+    if (showdownSlug) {
+      candidates.push(`https://play.pokemonshowdown.com/sprites/ani/${showdownSlug}.gif`);
+      candidates.push(`https://play.pokemonshowdown.com/sprites/dex/${showdownSlug}.png`);
+    }
+    if (baseShowdownSlug && baseShowdownSlug !== showdownSlug) {
+      candidates.push(`https://play.pokemonshowdown.com/sprites/ani/${baseShowdownSlug}.gif`);
+    }
+  } else if (mode === "pixel") {
+    if (isObj) {
+      push(pokemonOrId.sprite);
+      push(pokemonOrId.officialArtwork);
+      push(pokemonOrId.homeArtwork);
+    }
+    if (hasId) {
+      push(`${jBase}/${id}.png`);
+      push(`${jBase}/other/official-artwork/${id}.png`);
+      push(`${jBase}/other/home/${id}.png`);
+    }
+    if (hasBaseSpeciesId) {
+      push(`${jBase}/${numSpeciesId}.png`);
+      push(`${jBase}/other/official-artwork/${numSpeciesId}.png`);
+      push(`${jBase}/other/home/${numSpeciesId}.png`);
+    }
+    if (hasId) {
+      candidates.push(`${rawBase}/${id}.png`);
+      candidates.push(`${rawBase}/other/official-artwork/${id}.png`);
+    }
+    if (showdownSlug) {
+      candidates.push(`https://play.pokemonshowdown.com/sprites/gen5/${showdownSlug}.png`);
+    }
+  } else if (mode === "shiny") {
+    if (isObj) {
+      push(pokemonOrId.shinyArtwork);
+    }
+    if (hasId) {
+      push(`${jBase}/other/official-artwork/shiny/${id}.png`);
+      push(`${jBase}/other/home/shiny/${id}.png`);
+      push(`${jBase}/shiny/${id}.png`);
+      push(`${jBase}/other/official-artwork/${id}.png`);
+    }
+    if (hasBaseSpeciesId) {
+      push(`${jBase}/other/official-artwork/shiny/${numSpeciesId}.png`);
+      push(`${jBase}/other/official-artwork/${numSpeciesId}.png`);
+    }
+    if (hasId) {
+      candidates.push(`${rawBase}/other/official-artwork/shiny/${id}.png`);
+      candidates.push(`${rawBase}/other/official-artwork/${id}.png`);
+    }
+    if (showdownSlug) {
+      candidates.push(`https://play.pokemonshowdown.com/sprites/dex-shiny/${showdownSlug}.png`);
+      candidates.push(`https://play.pokemonshowdown.com/sprites/dex/${showdownSlug}.png`);
+    }
+  } else {
+    if (isObj) {
+      push(pokemonOrId.officialArtwork);
+      push(pokemonOrId.homeArtwork);
+      push(pokemonOrId.sprite);
+    }
+    if (hasId) {
+      push(`${jBase}/other/official-artwork/${id}.png`);
+      push(`${jBase}/other/home/${id}.png`);
+      push(`${jBase}/${id}.png`);
+    }
+    if (hasBaseSpeciesId) {
+      push(`${jBase}/other/official-artwork/${numSpeciesId}.png`);
+      push(`${jBase}/other/home/${numSpeciesId}.png`);
+      push(`${jBase}/${numSpeciesId}.png`);
+    }
+    if (hasId) {
+      candidates.push(`${rawBase}/other/official-artwork/${id}.png`);
+    }
+    if (showdownSlug) {
+      candidates.push(`https://play.pokemonshowdown.com/sprites/dex/${showdownSlug}.png`);
+      candidates.push(`https://play.pokemonshowdown.com/sprites/gen5/${showdownSlug}.png`);
+    }
+  }
+
+  return [...new Set(candidates)].join("|");
 }
 
 export const MAX_POKEMON_ID = 1025;
@@ -680,24 +838,32 @@ function getFriendshipLabel(val) {
 }
 
 export function normalizePokemonSummary(rawData, speciesData = null) {
-  const animatedImage =
-    fixSpriteUrl(
-      rawData.sprites?.other?.showdown?.front_default ||
+  const jBase = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
+  const animatedImage = fixSpriteUrl(
+    rawData.sprites?.other?.showdown?.front_default ||
       rawData.sprites?.versions?.["generation-v"]?.["black-white"]?.animated?.front_default
-    );
+  );
 
-  const officialArtwork =
+  const officialArtwork = fixSpriteUrl(
     rawData.sprites?.other?.["official-artwork"]?.front_default ||
-    rawData.sprites?.front_default;
+      `${jBase}/other/official-artwork/${rawData.id}.png`
+  );
 
-  const shinyArtwork =
+  const homeArtwork = fixSpriteUrl(
+    rawData.sprites?.other?.home?.front_default ||
+      `${jBase}/other/home/${rawData.id}.png`
+  );
+
+  const shinyArtwork = fixSpriteUrl(
     rawData.sprites?.other?.["official-artwork"]?.front_shiny ||
-    rawData.sprites?.front_shiny ||
-    `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/shiny/${rawData.id}.png`;
+      rawData.sprites?.other?.home?.front_shiny ||
+      rawData.sprites?.front_shiny ||
+      `${jBase}/other/official-artwork/shiny/${rawData.id}.png`
+  );
 
-  const pixelSprite =
-    rawData.sprites?.front_default ||
-    `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${rawData.id}.png`;
+  const pixelSprite = fixSpriteUrl(
+    rawData.sprites?.front_default || `${jBase}/${rawData.id}.png`
+  );
 
   let description = "No Pokédex description available.";
   let genus = "";
@@ -730,6 +896,9 @@ export function normalizePokemonSummary(rawData, speciesData = null) {
   }
 
   const speciesName = speciesData?.name || rawData.species?.name || "";
+  const speciesUrlParts = (rawData.species?.url || "").split("/").filter(Boolean);
+  const parsedSpeciesId = Number(speciesUrlParts[speciesUrlParts.length - 1]);
+  const speciesId = speciesData?.id || (!isNaN(parsedSpeciesId) && parsedSpeciesId > 0 ? parsedSpeciesId : null);
   const canonicalBaseName = getEnglishSpeciesName(speciesData);
 
   const stats = {
@@ -751,6 +920,7 @@ export function normalizePokemonSummary(rawData, speciesData = null) {
 
   return {
     id: rawData.id,
+    speciesId,
     name: formatPokemonName(rawData.name, speciesName, canonicalBaseName),
     rawName: rawData.name,
     speciesName: speciesName || rawData.name,
@@ -760,6 +930,7 @@ export function normalizePokemonSummary(rawData, speciesData = null) {
     weight: rawData.weight ? (rawData.weight / 10).toFixed(1) + " kg" : "N/A",
     animatedImage: animatedImage || officialArtwork,
     officialArtwork,
+    homeArtwork,
     shinyArtwork,
     sprite: pixelSprite,
     image: animatedImage || officialArtwork,
@@ -896,20 +1067,27 @@ export async function fetchPokemonMinigame(nameOrId, signal = null) {
     String(nameOrId).toLowerCase().trim().replace(/\s+/g, "-")
   );
   const rawData = await getJSON(`${BASE_URL}/${cleanQuery}`, signal);
-  const animatedImage =
-    fixSpriteUrl(
-      rawData.sprites?.other?.showdown?.front_default ||
+  const animatedImage = fixSpriteUrl(
+    rawData.sprites?.other?.showdown?.front_default ||
       rawData.sprites?.versions?.["generation-v"]?.["black-white"]?.animated?.front_default
-    );
-  const officialArtwork =
+  );
+  const officialArtwork = fixSpriteUrl(
     rawData.sprites?.other?.["official-artwork"]?.front_default ||
-    rawData.sprites?.front_default;
+      rawData.sprites?.other?.home?.front_default ||
+      rawData.sprites?.front_default ||
+      `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${rawData.id}.png`
+  );
+  const pixelSprite = fixSpriteUrl(
+    rawData.sprites?.front_default ||
+      `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${rawData.id}.png`
+  );
 
   return {
     id: rawData.id,
     name: formatPokemonName(rawData.name, rawData.species?.name || ""),
     rawName: rawData.name,
     officialArtwork: officialArtwork || animatedImage,
+    sprite: pixelSprite,
     image: officialArtwork || animatedImage,
     cry: rawData.cries?.latest || rawData.cries?.legacy || null,
   };

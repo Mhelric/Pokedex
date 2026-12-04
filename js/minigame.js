@@ -2,7 +2,9 @@
 // MINI-GAME ENGINE ("Who's That Pokémon?")
 // ==========================================
 
-import { fetchPokemonMinigame } from "./api.js";
+import { fetchPokemonMinigame, buildSpriteFallbacks, fixSpriteUrl } from "./api.js";
+import { svgIcon } from "./icons.js";
+import { escapeHtml } from "./utils.js";
 
 let currentTarget = null;
 let currentStreak = 0;
@@ -104,15 +106,29 @@ export async function startNewRound(
 
     currentTarget = pokemonList[0];
     const choices = fisherYatesShuffle(pokemonList);
-    const targetSrc = currentTarget.officialArtwork || currentTarget.image;
+    const targetSrc = fixSpriteUrl(currentTarget.officialArtwork || currentTarget.image);
+    const targetFallbacks = buildSpriteFallbacks(currentTarget, "artwork", currentTarget.rawName);
 
-    // 4. Preload artwork buffer before lifting shutter
+    // 4. Preload artwork buffer before lifting shutter (walk fallback chain if needed)
+    let resolvedSrc = targetSrc;
     await new Promise((resolve) => {
       if (signal.aborted) return resolve();
+      const candidates = targetFallbacks.split("|").filter(Boolean);
+      let idx = 0;
       const preloader = new Image();
-      preloader.src = targetSrc;
+      const tryNext = () => {
+        if (signal.aborted) return resolve();
+        while (idx < candidates.length && candidates[idx] === resolvedSrc) idx++;
+        if (idx < candidates.length) {
+          resolvedSrc = candidates[idx++];
+          preloader.src = resolvedSrc;
+        } else {
+          resolve();
+        }
+      };
       preloader.onload = resolve;
-      preloader.onerror = resolve;
+      preloader.onerror = tryNext;
+      preloader.src = resolvedSrc;
       signal.addEventListener("abort", resolve, { once: true });
     });
 
@@ -120,7 +136,11 @@ export async function startNewRound(
       return;
     }
 
-    imgElement.src = targetSrc;
+    delete imgElement.dataset.fallbackDone;
+    imgElement.dataset.fallbackIdx = "0";
+    imgElement.dataset.fallbacks = targetFallbacks;
+    imgElement.decoding = "async";
+    imgElement.src = resolvedSrc;
 
     // 5. Open shutter
     if (shutter) {
@@ -200,11 +220,11 @@ export function handleGuess(
       highScore = currentStreak;
       localStorage.setItem("minigame_highscore", highScore);
     }
-    feedbackElement.textContent = `🎉 IT'S ${currentTarget.name.toUpperCase()}! Great guess!`;
+    feedbackElement.innerHTML = `${svgIcon("trophy", "feedback-svg-icon")}<span>IT'S ${escapeHtml(currentTarget.name.toUpperCase())}! Great guess!</span>`;
     feedbackElement.style.color = "#4caf50";
   } else {
     currentStreak = 0;
-    feedbackElement.textContent = `❌ It was ${currentTarget.name.toUpperCase()}! Streak reset.`;
+    feedbackElement.innerHTML = `${svgIcon("error", "feedback-svg-icon")}<span>It was ${escapeHtml(currentTarget.name.toUpperCase())}! Streak reset.</span>`;
     feedbackElement.style.color = "#ef5350";
   }
 

@@ -291,15 +291,15 @@
 
 .clickable-artwork {
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .clickable-artwork:hover {
-  transform: scale(1.05);
+  transform: scale(1.07);
 }
 
 .clickable-artwork:active {
-  transform: scale(0.96);
+  transform: scale(0.94);
 }
 
 #pokemon-modal .modal-bottom-details {
@@ -342,11 +342,12 @@
   font-family: inherit;
   font-size: 0.78rem;
   font-weight: 700;
+  white-space: nowrap;
   background: #ffffff;
   color: #475569;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .modal-action-btn i {
@@ -354,12 +355,27 @@
 }
 
 .modal-action-btn:hover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) scale(1.04);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
 .modal-action-btn:active {
-  transform: scale(0.95);
+  transform: scale(0.92);
+  transition-duration: 0.1s;
+}
+
+@media (max-width: 440px) {
+  .modal-bottom-action-bar {
+    gap: 6px;
+    padding: 10px 10px max(10px, calc(10px + env(safe-area-inset-bottom, 0px))) 10px;
+  }
+
+  .modal-action-btn {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 0.72rem;
+    gap: 5px;
+  }
 }
 
 /* Caught active state: emerald green */

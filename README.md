@@ -1,26 +1,26 @@
-# 🔴 Pokédex Web Application
+# Pokédex Web Application
 
 A modern, responsive, client-first Pokédex application built with vanilla JavaScript (ES modules), CSS3, and PokéAPI. The application features paginated directory loading, live search, dual-type and generation filtering, an interactive team builder with defensive synergy calculation, a PC Storage Box management drawer, camera/image-based Pokémon recognition via Google Lens, a "Who's That Pokémon?" mini-game, and Progressive Web App (PWA) installation support.
 
 ---
 
-## 📑 Table of Contents
+## Table of Contents
 
-- [Key Features](#-key-features)
-- [Architecture & Tech Stack](#-architecture--tech-stack)
-- [Project Directory Structure](#-project-directory-structure)
-- [Installation & Getting Started](#-installation--getting-started)
-- [Progressive Web App (PWA) Support](#-progressive-web-app-pwa-support)
-- [Environment Variables](#-environment-variables)
-- [Core Modules Breakdown](#-core-modules-breakdown)
-- [Storage & Persistence Architecture](#-storage--persistence-architecture)
-- [Camera Scanner & Serverless API](#-camera-scanner--serverless-api)
-- [Performance & Optimization Strategies](#-performance--optimization-strategies)
-- [License](#-license)
+- [Key Features](#key-features)
+- [Architecture & Tech Stack](#architecture--tech-stack)
+- [Project Directory Structure](#project-directory-structure)
+- [Installation & Getting Started](#installation--getting-started)
+- [Progressive Web App (PWA) Support](#progressive-web-app-pwa-support)
+- [Environment Variables](#environment-variables)
+- [Core Modules Breakdown](#core-modules-breakdown)
+- [Storage & Persistence Architecture](#storage--persistence-architecture)
+- [Camera Scanner & Serverless API](#camera-scanner--serverless-api)
+- [Performance & Optimization Strategies](#performance--optimization-strategies)
+- [License](#license)
 
 ---
 
-## 🚀 Key Features
+## Key Features
 
 - **Progressive Web App (PWA) Installable:** Can be installed on desktop and mobile home screens as a standalone app while fetching live data online.
 - **Infinite Scrolling & Batch Loading:** Loads Pokémon records in modular batches with client-side caching to reduce network overhead.
@@ -40,7 +40,7 @@ A modern, responsive, client-first Pokédex application built with vanilla JavaS
 
 ---
 
-## 🛠 Architecture & Tech Stack
+## Architecture & Tech Stack
 
 - **Frontend Core:** HTML5, Modern CSS3 (CSS Grid, Flexbox, Custom Properties, Glassmorphism), Vanilla JavaScript (ES6+ Modules).
 - **PWA & Offline Shell:** Web App Manifest (`manifest.json`), Service Worker (`sw.js`).
@@ -51,7 +51,7 @@ A modern, responsive, client-first Pokédex application built with vanilla JavaS
 
 ---
 
-## 📂 Project Directory Structure
+## Project Directory Structure
 
 ```text
 mhelric-pokedex/
@@ -80,7 +80,7 @@ mhelric-pokedex/
 
 ---
 
-## 📦 Installation & Getting Started
+## Installation & Getting Started
 
 ### Prerequisites
 
@@ -117,7 +117,7 @@ Open `http://localhost:8000` (or the URL printed in terminal) in your browser.
 
 ---
 
-## 📲 Progressive Web App (PWA) Support
+## Progressive Web App (PWA) Support
 
 This application meets all Chromium criteria for an installable Progressive Web App:
 
@@ -127,7 +127,7 @@ This application meets all Chromium criteria for an installable Progressive Web 
 
 ---
 
-## 🔐 Environment Variables
+## Environment Variables
 
 The visual scanner feature (`api/scan.js`) utilizes SerpApi to access the Google Lens reverse search engine. If deploying to **Vercel**, **Netlify**, or another serverless host, set the following environment variable:
 
@@ -139,7 +139,7 @@ The visual scanner feature (`api/scan.js`) utilizes SerpApi to access the Google
 
 ---
 
-## 🧩 Core Modules Breakdown
+## Core Modules Breakdown
 
 ### `js/app.js` (Orchestrator)
 
@@ -167,7 +167,7 @@ Fetches 4 random Pokémon records concurrently, generates silhouette CSS filters
 
 ---
 
-## 💾 Storage & Persistence Architecture
+## Storage & Persistence Architecture
 
 The application persists user settings and rosters across browser sessions using `localStorage`:
 
@@ -181,7 +181,7 @@ The application persists user settings and rosters across browser sessions using
 
 ---
 
-## ⚡ Performance & Optimization Strategies
+## Performance & Optimization Strategies
 
 * **In-Memory Caching:** Uses an internal `fetchedCache` Map to prevent duplicate network calls for already fetched Pokémon objects.
 * **Debounced Input:** User search queries are throttled with a 350ms debounce function to prevent API rate-limiting.
@@ -190,7 +190,7 @@ The application persists user settings and rosters across browser sessions using
 
 ---
 
-## ⚖️ Disclaimer & Credits
+## Disclaimer & Credits
 
 This application is an **unofficial, non-commercial, educational fan project** and is **not affiliated with, endorsed, sponsored, or approved by** Nintendo, Creatures Inc., GAME FREAK inc., or The Pokémon Company.
 
@@ -203,6 +203,6 @@ Pokémon and all related character names, sprites, artwork, and audio cries are 
 
 ---
 
-## 📄 License
+## License
 
 Distributed under the MIT License. See `LICENSE` for more information.

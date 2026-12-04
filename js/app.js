@@ -12,7 +12,10 @@ import {
   isItemInGenRange,
   getAllSecondaryTypeIds,
   normalizeSearchString,
+  buildSpriteFallbacks,
+  fixSpriteUrl,
 } from "./api.js";
+import { svgIcon, POKEMON_SPRITE_PLACEHOLDER } from "./icons.js";
 import {
   startCameraStream,
   stopCameraStream,
@@ -251,7 +254,7 @@ function debounce(func, delay = 350) {
   };
 }
 
-function showTeamToast(message) {
+function showTeamToast(message, iconName = null) {
   let toast = document.getElementById("team-toast");
   if (!toast) {
     toast = document.createElement("div");
@@ -259,13 +262,47 @@ function showTeamToast(message) {
     toast.className = "team-toast";
     document.body.appendChild(toast);
   }
-  toast.textContent = message;
+  if (iconName) {
+    toast.innerHTML = `<span class="toast-icon">${svgIcon(iconName)}</span><span>${escapeHtml(message)}</span>`;
+  } else {
+    toast.textContent = message;
+  }
   toast.classList.add("show");
   clearTimeout(toastHideTimer);
   toastHideTimer = setTimeout(() => {
     toast.classList.remove("show");
   }, 1800);
 }
+
+// Global multi-tier sprite fallback handler so no image breaks across Gen 1-9 or forms
+document.addEventListener(
+  "error",
+  (event) => {
+    const img = event.target;
+    if (!(img instanceof HTMLImageElement) || img.dataset.fallbackDone === "1") return;
+
+    const fallbacks = (img.dataset.fallbacks || "")
+      .split("|")
+      .map((u) => u.trim())
+      .filter(Boolean);
+
+    let idx = Number(img.dataset.fallbackIdx || 0);
+    while (idx < fallbacks.length && fallbacks[idx] === img.src) {
+      idx++;
+    }
+
+    if (idx < fallbacks.length) {
+      img.dataset.fallbackIdx = String(idx + 1);
+      img.src = fallbacks[idx];
+      return;
+    }
+
+    img.dataset.fallbackDone = "1";
+    img.classList.add("sprite-fallback-applied");
+    img.src = POKEMON_SPRITE_PLACEHOLDER;
+  },
+  true
+);
 
 function triggerPokeballOpening() {
   const overlay = document.getElementById("pokeball-overlay");
@@ -283,16 +320,16 @@ function triggerPokeballOpening() {
 function triggerShinySparkleBurst(targetContainer) {
   if (!targetContainer) return;
 
-  const stars = ["✦", "★", "✦", "★", "✦", "★"];
+  const icons = ["sparkle4", "star", "sparkle4", "star", "sparkle4", "star"];
   const burstWrap = document.createElement("div");
   burstWrap.className = "sparkle-burst-container";
 
-  stars.forEach((starChar, index) => {
+  icons.forEach((iconKey, index) => {
     const star = document.createElement("span");
     star.className = "floating-sparkle";
-    star.textContent = starChar;
+    star.innerHTML = svgIcon(iconKey, "sparkle-svg");
 
-    const angle = (index / stars.length) * 2 * Math.PI;
+    const angle = (index / icons.length) * 2 * Math.PI;
     const distance = 42 + (index % 2) * 16;
     const x = Math.cos(angle) * distance;
     const y = Math.sin(angle) * distance;
@@ -566,6 +603,29 @@ function resetAllFilters() {
   applyCombinedFilters();
 }
 
+function syncCardToggleState(pokeId) {
+  if (!gridContainer) return;
+  const card = gridContainer.querySelector(`.pokemon-card[data-id="${pokeId}"]`);
+  if (!card) return;
+
+  const caught = isPokemonCaught(pokeId);
+  const fav = isPokemonFavorite(pokeId);
+
+  const caughtBtn = card.querySelector(".caught-btn");
+  if (caughtBtn) {
+    caughtBtn.classList.toggle("active", caught);
+    caughtBtn.title = caught ? "Identified / Caught" : "Mark Caught";
+  }
+
+  const favBtn = card.querySelector(".fav-btn");
+  if (favBtn) {
+    favBtn.classList.toggle("active", fav);
+    favBtn.title = fav ? "Favorited" : "Favorite";
+    const icon = favBtn.querySelector("i");
+    if (icon) icon.className = fav ? "fa-solid fa-heart" : "fa-regular fa-heart";
+  }
+}
+
 function reRenderGrid() {
   if (gridContainer) {
     gridContainer.classList.toggle("pc-box-layout", spriteDisplayMode === "pixel");
@@ -622,7 +682,7 @@ function renderBatchRetryBanner(failedItems) {
   banner.id = "batch-retry-banner";
   banner.className = "status-message";
   banner.innerHTML = `
-    <span>⚠️ ${failedItems.length} Pokémon failed to load — </span>
+    <span class="batch-retry-msg">${svgIcon("warning", "icon-warn")} <span>${failedItems.length} Pokémon failed to load — </span></span>
     <button type="button" id="batch-retry-btn" class="btn-secondary" style="margin-left: 8px; cursor: pointer;">Retry</button>
   `;
 
@@ -899,7 +959,7 @@ async function applyCombinedFilters() {
     await loadScrollBatch(true);
   } catch (error) {
     if (error.name === "AbortError" || signal.aborted) return;
-    gridContainer.innerHTML = `<p class="error-msg">❌ ${escapeHtml(error.message)}</p>`;
+    gridContainer.innerHTML = `<p class="error-msg">${svgIcon("error", "icon-error")} <span>${escapeHtml(error.message)}</span></p>`;
   } finally {
     setSearchLoading(false);
   }
@@ -953,9 +1013,17 @@ function toggleModalShiny() {
   const primaryImg = document.getElementById("modal-primary-img");
   if (!primaryImg) return;
 
-  const isCurrentlyShiny = primaryImg.src === primaryImg.dataset.shiny;
-  const targetSrc = isCurrentlyShiny ? primaryImg.dataset.normal : primaryImg.dataset.shiny;
+  const isCurrentlyShiny = primaryImg.dataset.isShiny === "1" || primaryImg.src === primaryImg.dataset.shiny;
   const nextIsShiny = !isCurrentlyShiny;
+  const targetSrc = nextIsShiny ? primaryImg.dataset.shiny : primaryImg.dataset.normal;
+
+  primaryImg.dataset.isShiny = nextIsShiny ? "1" : "0";
+  primaryImg.dataset.fallbackIdx = "0";
+  delete primaryImg.dataset.fallbackDone;
+  primaryImg.classList.remove("sprite-fallback-applied");
+  primaryImg.dataset.fallbacks = nextIsShiny
+    ? primaryImg.dataset.shinyFallbacks || ""
+    : primaryImg.dataset.normalFallbacks || "";
   primaryImg.src = targetSrc;
 
   const shinyBtn = document.getElementById("modal-shiny-btn");
@@ -974,7 +1042,10 @@ function toggleModalShiny() {
     triggerShinySparkleBurst(wrapper);
   }
 
-  showTeamToast(nextIsShiny ? "Shiny form revealed! ✨" : "Standard form restored");
+  showTeamToast(
+    nextIsShiny ? "Shiny form revealed!" : "Standard form restored",
+    nextIsShiny ? "sparkles" : null
+  );
 }
 
 async function openPokemonModal(identifier) {
@@ -1122,16 +1193,30 @@ function openPCDrawer(pokemon) {
   if (pcMonName) pcMonName.textContent = pokemon.name;
   if (pcMonGenus) pcMonGenus.textContent = pokemon.genus || "Pokémon";
 
-  const artworkSrc =
+  const artworkSrc = fixSpriteUrl(
     pokemon.officialArtwork ||
-    pokemon.image ||
-    `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${pokemon.id}.png`;
-  if (pcMonArtwork) pcMonArtwork.src = artworkSrc;
+      pokemon.image ||
+      `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${pokemon.id}.png`
+  );
+  if (pcMonArtwork) {
+    delete pcMonArtwork.dataset.fallbackDone;
+    pcMonArtwork.dataset.fallbackIdx = "0";
+    pcMonArtwork.dataset.fallbacks = buildSpriteFallbacks(pokemon, "artwork", pokemon.rawName);
+    pcMonArtwork.decoding = "async";
+    pcMonArtwork.src = artworkSrc;
+  }
 
-  const spriteSrc =
+  const spriteSrc = fixSpriteUrl(
     pokemon.sprite ||
-    `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${pokemon.id}.png`;
-  if (pcMonSprite) pcMonSprite.src = spriteSrc;
+      `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${pokemon.id}.png`
+  );
+  if (pcMonSprite) {
+    delete pcMonSprite.dataset.fallbackDone;
+    pcMonSprite.dataset.fallbackIdx = "0";
+    pcMonSprite.dataset.fallbacks = buildSpriteFallbacks(pokemon, "pixel", pokemon.rawName);
+    pcMonSprite.decoding = "async";
+    pcMonSprite.src = spriteSrc;
+  }
 
   if (pcMonTypes) {
     pcMonTypes.innerHTML = (pokemon.types || [])
@@ -1209,12 +1294,14 @@ async function renderPCStorageBox() {
 
     caughtBoxGrid.innerHTML = sortedList
       .map((p) => {
-        const sprite =
+        const sprite = fixSpriteUrl(
           p.sprite ||
-          `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${p.id}.png`;
+            `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${p.id}.png`
+        );
+        const fallbacks = buildSpriteFallbacks(p, "pixel", p.rawName);
         return `
-          <div class="pc-box-slot" data-id="${p.id}" title="${p.name} (#${p.id})">
-            <img src="${sprite}" alt="${p.name}" class="pc-pixel-sprite" loading="lazy" />
+          <div class="pc-box-slot" data-id="${p.id}" title="${escapeHtml(p.name)} (#${p.id})">
+            <img src="${sprite}" data-fallbacks="${escapeHtml(fallbacks)}" alt="${escapeHtml(p.name)}" class="pc-pixel-sprite" loading="lazy" decoding="async" />
           </div>
         `;
       })
@@ -1390,19 +1477,29 @@ if (settingsModal) {
   });
 }
 
-// --- Main Grid Infinite Scroll & Back-to-Top ---
+// --- Main Grid Infinite Scroll & Back-to-Top (rAF-throttled passive scroll) ---
 if (gridContainer) {
-  gridContainer.addEventListener("scroll", () => {
-    if (backToTopBtn) {
-      backToTopBtn.classList.toggle("hidden", gridContainer.scrollTop <= 500);
-    }
-    if (
-      gridContainer.scrollTop + gridContainer.clientHeight >=
-      gridContainer.scrollHeight - 350
-    ) {
-      loadScrollBatch(false);
-    }
-  });
+  let gridScrollRafPending = false;
+  gridContainer.addEventListener(
+    "scroll",
+    () => {
+      if (gridScrollRafPending) return;
+      gridScrollRafPending = true;
+      requestAnimationFrame(() => {
+        gridScrollRafPending = false;
+        if (backToTopBtn) {
+          backToTopBtn.classList.toggle("hidden", gridContainer.scrollTop <= 500);
+        }
+        if (
+          gridContainer.scrollTop + gridContainer.clientHeight >=
+          gridContainer.scrollHeight - 350
+        ) {
+          loadScrollBatch(false);
+        }
+      });
+    },
+    { passive: true }
+  );
 }
 
 // --- Live Search ---
@@ -1458,7 +1555,7 @@ if (gridContainer) {
       caughtBtn.classList.toggle("active", isCaught);
       caughtBtn.title = isCaught ? "Identified / Caught" : "Mark Caught";
       syncCollectionBadges();
-      showTeamToast(isCaught ? "Marked as Caught! 🎯" : "Removed from Caught list");
+      showTeamToast(isCaught ? "Marked as Caught!" : "Removed from Caught list", isCaught ? "pokeball" : null);
       return;
     }
 
@@ -1475,7 +1572,7 @@ if (gridContainer) {
         icon.className = isFav ? "fa-solid fa-heart" : "fa-regular fa-heart";
       }
       syncCollectionBadges();
-      showTeamToast(isFav ? "Added to Favorites! ❤️" : "Removed from Favorites");
+      showTeamToast(isFav ? "Added to Favorites!" : "Removed from Favorites", isFav ? "heart" : null);
       return;
     }
 
@@ -1634,7 +1731,7 @@ if (modalContent) {
         if (gridIcon) gridIcon.className = isFav ? "fa-solid fa-heart" : "fa-regular fa-heart";
       }
       syncCollectionBadges();
-      showTeamToast(isFav ? "Added to Favorites! ❤️" : "Removed from Favorites");
+      showTeamToast(isFav ? "Added to Favorites!" : "Removed from Favorites", isFav ? "heart" : null);
       return;
     }
 
@@ -1655,7 +1752,7 @@ if (modalContent) {
         gridCardCaughtBtn.title = isCaught ? "Identified / Caught" : "Mark Caught";
       }
       syncCollectionBadges();
-      showTeamToast(isCaught ? "Marked as Caught! 🎯" : "Removed from Caught list");
+      showTeamToast(isCaught ? "Marked as Caught!" : "Removed from Caught list", isCaught ? "pokeball" : null);
       return;
     }
 
@@ -1763,7 +1860,7 @@ if (favoritesGrid) {
       const pokeId = Number(unfavBtn.dataset.id);
       setPokemonFavorite(pokeId, false);
       renderFavoritesModal();
-      reRenderGrid();
+      syncCardToggleState(pokeId);
       syncCollectionBadges();
       showTeamToast("Removed from Favorites");
       return;
@@ -1871,7 +1968,7 @@ if (pcUnmarkBtn) {
 
     closePCDrawer();
     renderPCStorageBox();
-    reRenderGrid();
+    syncCardToggleState(id);
     syncCollectionBadges();
   });
 }

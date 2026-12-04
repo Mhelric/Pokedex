@@ -3,10 +3,17 @@
 // Generates dynamic HTML components for cards, grids, modal, and team synergy
 // ==========================================
 
-import { getTypeMatchups, formatPokemonName, fixSpriteUrl } from "./api.js";
+import {
+  getTypeMatchups,
+  formatPokemonName,
+  fixSpriteUrl,
+  buildSpriteFallbacks,
+  toShowdownSpriteSlug,
+} from "./api.js";
 import { getTeam, getTeamIds } from "./team.js";
 import { isPokemonCaught, isPokemonFavorite } from "./storage.js";
 import { escapeHtml } from "./utils.js";
+import { svgIcon } from "./icons.js";
 
 export const GAME_VERSIONS = [
   {
@@ -104,6 +111,7 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
     displayImage = pokemon.sprite || `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${pokemon.id}.png`;
   }
   displayImage = fixSpriteUrl(displayImage);
+  const cardFallbacks = buildSpriteFallbacks(pokemon, spriteMode, pokemon.rawName);
 
   const abilitiesText = (pokemon.abilities || [])
     .slice(0, 2)
@@ -129,7 +137,7 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
       </div>
 
       <div class="card-media">
-        <img src="${displayImage}" alt="${pokemon.name}" class="card-image" loading="lazy" />
+        <img src="${displayImage}" data-fallbacks="${escapeHtml(cardFallbacks)}" alt="${escapeHtml(pokemon.name)}" class="card-image" loading="lazy" decoding="async" />
       </div>
 
       <h3 class="pokemon-name">${pokemon.name}</h3>
@@ -245,14 +253,15 @@ export function renderFavoritesGrid(pokemonList, containerElement) {
       const typeBadges = (p.types || [])
         .map((t) => `<span class="type-badge type-${t}">${t}</span>`)
         .join("");
-      const officialArt = p.officialArtwork || p.image;
+      const officialArt = fixSpriteUrl(p.officialArtwork || p.image);
+      const favFallbacks = buildSpriteFallbacks(p, "artwork", p.rawName);
 
       return `
         <div class="fav-compact-card" data-id="${p.id}" tabindex="0" role="button" aria-label="Inspect ${escapeHtml(p.name)}">
           <button type="button" class="fav-unfavorite-btn" data-id="${p.id}" title="Unfavorite" aria-label="Remove ${escapeHtml(p.name)} from favorites">
             <i class="fa-solid fa-xmark"></i>
           </button>
-          <img src="${officialArt}" alt="${p.name}" class="fav-compact-img" loading="lazy" />
+          <img src="${officialArt}" data-fallbacks="${escapeHtml(favFallbacks)}" alt="${escapeHtml(p.name)}" class="fav-compact-img" loading="lazy" decoding="async" />
           <span class="fav-compact-id">#${String(p.id).padStart(3, "0")}</span>
           <h4 class="fav-compact-name">${p.name}</h4>
           <div class="fav-compact-types">${typeBadges}</div>
@@ -263,7 +272,7 @@ export function renderFavoritesGrid(pokemonList, containerElement) {
 }
 
 function getArtworkForEvoNode(evoNode) {
-  if (evoNode.customImage) return evoNode.customImage;
+  if (evoNode.customImage) return fixSpriteUrl(evoNode.customImage);
 
   const idParts = (evoNode.speciesUrl || "").split("/").filter(Boolean);
   const numericId = idParts.length > 0 ? idParts[idParts.length - 1] : null;
@@ -271,7 +280,15 @@ function getArtworkForEvoNode(evoNode) {
   if (numericId && !isNaN(Number(numericId))) {
     return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${numericId}.png`;
   }
-  return `https://play.pokemonshowdown.com/sprites/gen5/${evoNode.speciesName.toLowerCase().replace(/[^a-z0-9]/g, "")}.png`;
+  const slug = toShowdownSpriteSlug(evoNode.speciesName);
+  return `https://play.pokemonshowdown.com/sprites/dex/${slug}.png`;
+}
+
+function getEvoNodeFallbacks(evoNode) {
+  const idParts = (evoNode.speciesUrl || "").split("/").filter(Boolean);
+  const numericId = idParts.length > 0 && !isNaN(Number(idParts[idParts.length - 1])) ? idParts[idParts.length - 1] : null;
+  const chain = buildSpriteFallbacks(numericId, "artwork", evoNode.speciesName);
+  return evoNode.customImage ? `${fixSpriteUrl(evoNode.customImage)}|${chain}` : chain;
 }
 
 function renderBattleFormsRow(battleForms, currentRawName) {
@@ -281,23 +298,24 @@ function renderBattleFormsRow(battleForms, currentRawName) {
     .map((form) => {
       const isCurrent = form.name.toLowerCase() === currentRawName.toLowerCase();
       const primaryImg = getBattleFormImageSrc(form);
-      const fallbackImg = getBaseArtworkFallback(form);
+      const formFallbacks = getBattleFormFallbacks(form, primaryImg);
 
       return `
         <div class="battle-fork-item">
           <div class="battle-connector">
             <span class="battle-trigger-pill">${form.trigger}</span>
-            <span class="evo-arrow-char">➜</span>
+            <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
           </div>
           <div class="evo-node battle-form-card ${isCurrent ? "active" : ""}" data-species="${form.name}" title="${form.displayName}">
-            <div class="battle-form-tag">⚡ Mega Form</div>
+            <div class="battle-form-tag">${svgIcon("bolt", "mega-bolt-svg")} Mega Form</div>
             <div class="evo-avatar-wrap">
               <img 
                 src="${primaryImg}" 
-                alt="${form.displayName}" 
+                data-fallbacks="${escapeHtml(formFallbacks)}"
+                alt="${escapeHtml(form.displayName)}" 
                 class="evo-img" 
-                loading="lazy" 
-                onerror="this.onerror=null; this.src='${fallbackImg}';"
+                loading="lazy"
+                decoding="async"
               />
             </div>
             <span class="evo-name">${form.displayName}</span>
@@ -316,20 +334,30 @@ function renderBattleFormsRow(battleForms, currentRawName) {
 
 function getBattleFormImageSrc(form) {
   if (form.image || form.customImage) {
-    return form.image || form.customImage;
+    return fixSpriteUrl(form.image || form.customImage);
   }
 
   if (form.id && !isNaN(Number(form.id))) {
     return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${form.id}.png`;
   }
 
-  const cleanName = (form.name || "").toLowerCase().trim();
-  return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${cleanName}.png`;
+  const slug = toShowdownSpriteSlug(form.name);
+  return `https://play.pokemonshowdown.com/sprites/dex/${slug}.png`;
 }
 
-function getBaseArtworkFallback(form) {
+function getBattleFormFallbacks(form, primaryImg) {
+  const formSlug = toShowdownSpriteSlug(form.name);
   const baseName = form.baseSpecies || form.name.split("-")[0];
-  return `https://play.pokemonshowdown.com/sprites/dex/${baseName.toLowerCase().replace(/[^a-z0-9]/g, "")}.png`;
+  const baseSlug = toShowdownSpriteSlug(baseName);
+  const idFallbacks = form.id && !isNaN(Number(form.id)) ? buildSpriteFallbacks(form.id, "artwork", form.name) : "";
+  const list = [
+    primaryImg,
+    ...idFallbacks.split("|").filter(Boolean),
+    formSlug ? `https://play.pokemonshowdown.com/sprites/dex/${formSlug}.png` : "",
+    formSlug ? `https://play.pokemonshowdown.com/sprites/ani/${formSlug}.gif` : "",
+    baseSlug ? `https://play.pokemonshowdown.com/sprites/dex/${baseSlug}.png` : "",
+  ].filter(Boolean);
+  return [...new Set(list)].join("|");
 }
 
 export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) {
@@ -349,17 +377,18 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
   const isCurrent = evoNode.speciesName.toLowerCase() === currentRawName.toLowerCase();
   const artworkUrl = getArtworkForEvoNode(evoNode);
   const displayName = evoNode.displayName || formatPokemonName(evoNode.speciesName);
-  const fallbackUrl = `https://play.pokemonshowdown.com/sprites/dex/${evoNode.speciesName.toLowerCase().replace(/[^a-z0-9]/g, "")}.png`;
+  const evoFallbacks = getEvoNodeFallbacks(evoNode);
 
   const nodeCard = `
     <div class="evo-node ${isCurrent ? "active" : ""}" data-species="${evoNode.speciesName}">
       <div class="evo-avatar-wrap">
         <img 
           src="${artworkUrl}" 
-          alt="${displayName}" 
+          data-fallbacks="${escapeHtml(evoFallbacks)}"
+          alt="${escapeHtml(displayName)}" 
           class="evo-img" 
           loading="lazy" 
-          onerror="this.onerror=null; this.src='${fallbackUrl}';"
+          decoding="async"
         />
       </div>
       <span class="evo-name">${displayName}</span>
@@ -394,18 +423,18 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
     const megaBranchesHtml = battleForms.map((form) => {
       const isFormCurrent = form.name.toLowerCase() === currentRawName.toLowerCase();
       const primaryImg = getBattleFormImageSrc(form);
-      const fallbackImg = getBaseArtworkFallback(form);
+      const formFallbacks = getBattleFormFallbacks(form, primaryImg);
 
       return `
         <div class="evo-branch-col">
           <div class="evo-connector-badge">
             <span class="battle-trigger-pill">${form.trigger}</span>
-            <span class="evo-arrow-char">➜</span>
+            <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
           </div>
           <div class="evo-node battle-form-card ${isFormCurrent ? "active" : ""}" data-species="${form.name}">
-            <div class="battle-form-tag">⚡ Mega Form</div>
+            <div class="battle-form-tag">${svgIcon("bolt", "mega-bolt-svg")} Mega Form</div>
             <div class="evo-avatar-wrap">
-              <img src="${primaryImg}" alt="${form.displayName}" class="evo-img" loading="lazy" onerror="this.onerror=null; this.src='${fallbackImg}';" />
+              <img src="${primaryImg}" data-fallbacks="${escapeHtml(formFallbacks)}" alt="${escapeHtml(form.displayName)}" class="evo-img" loading="lazy" decoding="async" />
             </div>
             <span class="evo-name">${form.displayName}</span>
           </div>
@@ -417,7 +446,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
       <div class="evo-branch-col">
         <div class="evo-connector-badge">
           <span class="evo-trigger-pill">${child.evolutionRequirement || "Level up"}</span>
-          <span class="evo-arrow-char">➜</span>
+          <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
         </div>
         ${buildEvolutionTreeHtml(child, currentRawName)}
       </div>
@@ -442,7 +471,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
     <div class="evo-branch-col">
       <div class="evo-connector-badge">
         <span class="evo-trigger-pill">${child.evolutionRequirement || "Level up"}</span>
-        <span class="evo-arrow-char">➜</span>
+        <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
       </div>
       ${buildEvolutionTreeHtml(child, currentRawName)}
     </div>
@@ -615,16 +644,18 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
   const bst = Object.values(pokemon.stats).reduce((acc, c) => acc + c, 0);
 
   const varietiesHtml = (pokemon.varieties || [])
-    .map(
-      (v) => `
+    .map((v) => {
+      const varImg = fixSpriteUrl(v.image);
+      const varFallbacks = buildSpriteFallbacks(v.id, "artwork", v.rawName);
+      return `
       <div class="variety-card-item ${v.rawName === pokemon.rawName ? 'active' : ''}" data-name="${v.rawName}">
         <div class="variety-thumb-wrap">
-          <img src="${v.image}" alt="${v.name}" class="variety-thumb-img" loading="lazy" />
+          <img src="${varImg}" data-fallbacks="${escapeHtml(varFallbacks)}" alt="${escapeHtml(v.name)}" class="variety-thumb-img" loading="lazy" decoding="async" />
         </div>
         <span class="variety-card-label">${v.name}</span>
       </div>
-    `
-    )
+    `;
+    })
     .join("");
 
   const evolutionChainHtml = buildEvolutionTreeHtml(pokemon.evolutionTree, pokemon.rawName, pokemon.varieties);
@@ -641,12 +672,12 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
     const malePct = 100 - femalePct;
     genderRatioHtml = `
       <div class="gender-ratio-bar">
-        <span class="male-text">♂ ${malePct}%</span>
+        <span class="male-text">${svgIcon("male", "gender-svg-icon")} ${malePct}%</span>
         <div class="gender-track">
           <div class="gender-fill-male" style="width: ${malePct}%"></div>
           <div class="gender-fill-female" style="width: ${femalePct}%"></div>
         </div>
-        <span class="female-text">♀ ${femalePct}%</span>
+        <span class="female-text">${svgIcon("female", "gender-svg-icon")} ${femalePct}%</span>
       </div>
     `;
   }
@@ -666,9 +697,11 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
   const isFav = isPokemonFavorite(pokemon.id);
   const isInTeam = getTeamIds().includes(Number(pokemon.id));
 
-  const normalImg = pokemon.officialArtwork || pokemon.image;
+  const normalImg = fixSpriteUrl(pokemon.officialArtwork || pokemon.image);
   const shinyFallback = `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/shiny/${pokemon.id}.png`;
-  const shinyImg = pokemon.shinyArtwork || shinyFallback;
+  const shinyImg = fixSpriteUrl(pokemon.shinyArtwork || shinyFallback);
+  const normalFallbacks = buildSpriteFallbacks(pokemon, "artwork", pokemon.rawName);
+  const shinyFallbacks = buildSpriteFallbacks(pokemon, "shiny", pokemon.rawName);
 
   const heldItemsText =
     pokemon.heldItems && pokemon.heldItems.length > 0
@@ -701,12 +734,17 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
           src="${normalImg}" 
           data-normal="${normalImg}" 
           data-shiny="${shinyImg}" 
-          alt="${pokemon.name}" 
+          data-normal-fallbacks="${escapeHtml(normalFallbacks)}"
+          data-shiny-fallbacks="${escapeHtml(shinyFallbacks)}"
+          data-fallbacks="${escapeHtml(normalFallbacks)}"
+          alt="${escapeHtml(pokemon.name)}" 
           class="modal-image clickable-artwork" 
           title="Click to toggle Shiny form"
           tabindex="0"
           role="button"
           aria-label="Toggle Shiny artwork"
+          decoding="async"
+          fetchpriority="high"
         />
       </div>
 
@@ -953,7 +991,7 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
 
   const weaknessBadges = sharedWeaknesses.length > 0
     ? sharedWeaknesses.map(([type, count]) => formatPill(type, count, true)).join("")
-    : `<p class="synergy-empty-note">No shared team weaknesses ✨</p>`;
+    : `<p class="synergy-empty-note">No shared team weaknesses ${svgIcon("sparkles", "synergy-sparkle-svg")}</p>`;
 
   const resistanceBadges = topResistances.length > 0
     ? topResistances.map(([type, count]) => formatPill(type, count, false)).join("")
@@ -965,11 +1003,14 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
         .map((t) => `<span class="type-dot type-${t}" title="${t}"></span>`)
         .join("");
 
+      const teamImg = fixSpriteUrl(pokemon.officialArtwork || pokemon.image);
+      const teamFallbacks = buildSpriteFallbacks(pokemon, "artwork", pokemon.rawName);
+
       return `
       <div class="team-card" data-id="${pokemon.id}" tabindex="0" role="button" aria-label="Inspect ${escapeHtml(pokemon.name)}">
         <button type="button" class="remove-btn" data-id="${pokemon.id}" title="Remove ${escapeHtml(pokemon.name)}" aria-label="Remove ${escapeHtml(pokemon.name)}">&times;</button>
         <div class="team-card-avatar">
-          <img src="${pokemon.officialArtwork || pokemon.image}" alt="${pokemon.name}" class="team-card-image" />
+          <img src="${teamImg}" data-fallbacks="${escapeHtml(teamFallbacks)}" alt="${escapeHtml(pokemon.name)}" class="team-card-image" loading="lazy" decoding="async" />
         </div>
         <span class="team-card-name">${pokemon.name}</span>
         <div class="team-card-types">${typeDots}</div>
@@ -1035,5 +1076,5 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
 }
 
 export function renderError(message, containerElement) {
-  containerElement.innerHTML = `<p class="error-message">❌ ${escapeHtml(message)}</p>`;
+  containerElement.innerHTML = `<p class="error-message">${svgIcon("error", "icon-error")} <span>${escapeHtml(message)}</span></p>`;
 }

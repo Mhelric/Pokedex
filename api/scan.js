@@ -239,8 +239,8 @@ export default async function handler(req, res) {
     for (const text of candidateTexts) {
       const words = text
         .toLowerCase()
-        .replace(/♀/g, " female")
-        .replace(/♂/g, " male")
+        .replace(/\u2640/g, " female")
+        .replace(/\u2642/g, " male")
         .replace(/[^a-z0-9\s-]/g, "")
         .split(/\s+/)
         .filter((w) => w && !stopWords.has(w) && !/^\d+$/.test(w)); // Ignore purely numeric tokens
