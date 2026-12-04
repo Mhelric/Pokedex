@@ -1342,6 +1342,11 @@ function closeGameModal() {
 // ==========================================
 
 document.addEventListener("DOMContentLoaded", async () => {
+  // Modals live at <body> level so a transformed/filtered ancestor can never offset them
+  document.querySelectorAll(".modal-overlay").forEach((m) => {
+    if (m.parentElement !== document.body) document.body.appendChild(m);
+  });
+
   if ("speechSynthesis" in window) {
     window.speechSynthesis.onvoiceschanged = () => {
       window.speechSynthesis.getVoices();

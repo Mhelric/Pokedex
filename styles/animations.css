@@ -771,3 +771,11 @@
   padding-bottom: 60px;
   box-sizing: content-box;
 }
+/* Content entrance: opacity only on main so it never becomes a containing block */
+.pokeball-overlay.open ~ main {
+  animation-name: pbFadeIn;
+}
+@keyframes pbFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
