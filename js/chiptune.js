@@ -1,0 +1,266 @@
+// ==========================================
+// CHIPTUNE: original 8-bit background loops, synthesized live with Web Audio
+// (square lead, pulse harmony, triangle bass, noise drums). No audio files.
+// ==========================================
+
+const MUTE_KEY = "quiz_music_muted";
+
+// Note helper: "C4" -> frequency. "-" = rest, "." = hold previous note.
+const NOTE_INDEX = { C: 0, "C#": 1, D: 2, "D#": 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, A: 9, "A#": 10, B: 11 };
+function freq(note) {
+  const m = /^([A-G]#?)(\d)$/.exec(note);
+  if (!m) return 0;
+  const semis = NOTE_INDEX[m[1]] + (Number(m[2]) + 1) * 12;
+  return 440 * Math.pow(2, (semis - 69) / 12);
+}
+const seq = (str) => str.trim().split(/\s+/);
+
+// Each track: 16th-note steps. All melodies are original compositions.
+const TRACKS = {
+  // Dex Rush: bright, driving "route" feel in C major
+  rush: {
+    bpm: 148,
+    lead: seq(`
+      E5 . G5 . C6 . G5 .  A5 . G5 E5 D5 . C5 .
+      D5 . E5 . F5 . A5 .  G5 . . . E5 . - -
+      E5 . G5 . C6 . D6 .  E6 . D6 C6 A5 . G5 .
+      F5 . A5 . G5 . D5 .  C5 . . . - - - -
+    `),
+    harmony: seq(`
+      C5 - - - E5 - - -  F5 - - - E5 - - -
+      B4 - - - D5 - - -  C5 - - - B4 - - -
+      C5 - - - E5 - - -  A4 - - - F5 - - -
+      D5 - - - B4 - - -  C5 - - - - - - -
+    `),
+    bass: seq(`
+      C3 - C4 - C3 - C4 -  F2 - F3 - F2 - F3 -
+      G2 - G3 - G2 - G3 -  C3 - C4 - C3 - C4 -
+      A2 - A3 - A2 - A3 -  F2 - F3 - F2 - F3 -
+      G2 - G3 - G2 - B2 -  C3 - G2 - C3 - - -
+    `),
+    drums: seq(`
+      K - H - S - H -  K - H K S - H -
+      K - H - S - H -  K - H K S - H H
+      K - H - S - H -  K - H K S - H -
+      K - H - S - H -  K K S - S S S S
+    `),
+  },
+  // Who's That: playful, mysterious minor groove in A minor
+  whos: {
+    bpm: 126,
+    lead: seq(`
+      A4 . C5 . E5 . D5 .  C5 . B4 . A4 . - -
+      F4 . A4 . C5 . B4 .  A4 . G#4 . E4 . - -
+      A4 . C5 . E5 . A5 .  G5 . E5 . D5 . C5 .
+      D5 . B4 . G#4 . B4 .  A4 . . . - - - -
+    `),
+    harmony: seq(`
+      E4 - - - - - - -  E4 - - - - - - -
+      C4 - - - - - - -  B3 - - - - - - -
+      E4 - - - - - - -  C4 - - - - - - -
+      F4 - - - - - - -  E4 - - - - - - -
+    `),
+    bass: seq(`
+      A2 - - A2 E3 - A2 -  A2 - - A2 E3 - A2 -
+      F2 - - F2 C3 - F2 -  E2 - - E2 B2 - E2 -
+      A2 - - A2 E3 - A2 -  C3 - - C3 G3 - C3 -
+      D3 - - D3 A3 - D3 -  E2 - - E2 G#2 - E2 -
+    `),
+    drums: seq(`
+      K - - H S - H -  K - K H S - H -
+      K - - H S - H -  K - K H S - H H
+      K - - H S - H -  K - K H S - H -
+      K - - H S - H -  K - K - S S - S
+    `),
+  },
+};
+
+let ctx = null;
+let master = null;
+let noiseBuffer = null;
+let current = null; // { name, step, nextTime, timer }
+let muted = localStorage.getItem(MUTE_KEY) === "1";
+const listeners = new Set();
+
+function ensureContext() {
+  if (ctx) return ctx;
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  ctx = new AC();
+  master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+  noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 0.5, ctx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  return ctx;
+}
+
+function playTone(type, f, time, dur, vol, duty) {
+  if (!f) return;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  if (duty && type === "square") {
+    // Pulse wave via periodic wave for a classic handheld timbre
+    const n = 32;
+    const real = new Float32Array(n);
+    const imag = new Float32Array(n);
+    for (let k = 1; k < n; k++) imag[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * duty);
+    osc.setPeriodicWave(ctx.createPeriodicWave(real, imag));
+  } else {
+    osc.type = type;
+  }
+  osc.frequency.setValueAtTime(f, time);
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.exponentialRampToValueAtTime(vol, time + 0.008);
+  gain.gain.setValueAtTime(vol, time + dur * 0.7);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+  osc.connect(gain).connect(master);
+  osc.start(time);
+  osc.stop(time + dur + 0.02);
+}
+
+function playDrum(kind, time) {
+  if (kind === "K") {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(150, time);
+    osc.frequency.exponentialRampToValueAtTime(40, time + 0.12);
+    gain.gain.setValueAtTime(0.5, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.14);
+    osc.connect(gain).connect(master);
+    osc.start(time);
+    osc.stop(time + 0.16);
+    return;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  const isSnare = kind === "S";
+  filter.type = isSnare ? "bandpass" : "highpass";
+  filter.frequency.value = isSnare ? 1800 : 7000;
+  const len = isSnare ? 0.12 : 0.04;
+  gain.gain.setValueAtTime(isSnare ? 0.22 : 0.08, time);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + len);
+  src.connect(filter).connect(gain).connect(master);
+  src.start(time);
+  src.stop(time + len + 0.02);
+}
+
+// Length (in steps) a note is held, counting following "." markers
+function holdLength(line, i) {
+  let n = 1;
+  while (line[(i + n) % line.length] === "." && n < line.length) n++;
+  return n;
+}
+
+function scheduleStep(track, step, time) {
+  const stepDur = 60 / track.bpm / 4;
+  const i = step % track.lead.length;
+  const lead = track.lead[i];
+  if (lead !== "-" && lead !== ".") playTone("square", freq(lead), time, stepDur * holdLength(track.lead, i) * 0.95, 0.07, 0.25);
+  const h = track.harmony[i % track.harmony.length];
+  if (h !== "-" && h !== ".") playTone("square", freq(h), time, stepDur * 3.5, 0.035, 0.125);
+  const b = track.bass[i % track.bass.length];
+  if (b !== "-" && b !== ".") playTone("triangle", freq(b), time, stepDur * 1.6, 0.16);
+  const d = track.drums[i % track.drums.length];
+  if (d !== "-") playDrum(d, time);
+}
+
+function scheduler() {
+  if (!current) return;
+  const track = TRACKS[current.name];
+  const stepDur = 60 / track.bpm / 4;
+  while (current.nextTime < ctx.currentTime + 0.12) {
+    scheduleStep(track, current.step, current.nextTime);
+    current.step++;
+    current.nextTime += stepDur;
+  }
+}
+
+function fadeTo(value, seconds = 0.4) {
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  master.gain.cancelScheduledValues(now);
+  master.gain.setValueAtTime(master.gain.value, now);
+  master.gain.linearRampToValueAtTime(value, now + seconds);
+}
+
+export function playMusic(name) {
+  if (!TRACKS[name] || !ensureContext()) return;
+  if (ctx.state === "suspended") ctx.resume();
+  if (current?.name === name) {
+    fadeTo(muted ? 0 : 0.55);
+    return;
+  }
+  stopMusic(true);
+  current = { name, step: 0, nextTime: ctx.currentTime + 0.05, timer: null };
+  current.timer = setInterval(scheduler, 25);
+  scheduler();
+  fadeTo(muted ? 0 : 0.55, 0.6);
+}
+
+export function stopMusic(immediate = false) {
+  if (!current) return;
+  const old = current;
+  current = null;
+  if (immediate || !ctx) {
+    clearInterval(old.timer);
+    if (master) master.gain.value = 0;
+    return;
+  }
+  fadeTo(0, 0.35);
+  setTimeout(() => clearInterval(old.timer), 400);
+}
+
+export function isMusicMuted() {
+  return muted;
+}
+
+export function setMusicMuted(value) {
+  muted = Boolean(value);
+  localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
+  if (current) fadeTo(muted ? 0 : 0.55, 0.25);
+  listeners.forEach((fn) => fn(muted));
+}
+
+export function onMusicMuteChange(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** Small speaker toggle button markup shared by both games */
+export function musicToggleHtml(extraClass = "") {
+  return `<button type="button" class="music-toggle ${extraClass} ${muted ? "muted" : ""}" data-music-toggle aria-pressed="${!muted}" aria-label="${muted ? "Turn music on" : "Turn music off"}" title="${muted ? "Music off" : "Music on"}">
+    <i class="fa-solid ${muted ? "fa-volume-xmark" : "fa-music"}" aria-hidden="true"></i>
+  </button>`;
+}
+
+export function syncMusicToggles() {
+  document.querySelectorAll("[data-music-toggle]").forEach((btn) => {
+    btn.classList.toggle("muted", muted);
+    btn.setAttribute("aria-pressed", String(!muted));
+    btn.setAttribute("aria-label", muted ? "Turn music on" : "Turn music off");
+    btn.title = muted ? "Music off" : "Music on";
+    const icon = btn.querySelector("i");
+    if (icon) icon.className = `fa-solid ${muted ? "fa-volume-xmark" : "fa-music"}`;
+  });
+}
+
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-music-toggle]");
+  if (!btn) return;
+  e.preventDefault();
+  e.stopPropagation();
+  setMusicMuted(!muted);
+  syncMusicToggles();
+}, true);
+
+// Pause when the app goes to the background
+document.addEventListener("visibilitychange", () => {
+  if (!ctx) return;
+  if (document.visibilityState === "hidden") ctx.suspend();
+  else if (current) ctx.resume();
+});

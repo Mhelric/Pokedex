@@ -38,6 +38,7 @@ import {
 import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
 import { initQuizHub, openQuizHub } from "./dexrush.js";
+import { playMusic, stopMusic, syncMusicToggles } from "./chiptune.js";
 import { escapeHtml } from "./utils.js";
 import { initNativeApkFeatures } from "./native-apk.js";
 import {
@@ -1983,6 +1984,15 @@ function openWhosThatGame() {
   if (nextPokemonBtn) nextPokemonBtn.style.display = "none";
   startNewRound(gameImg, gameOptions, gameFeedback, streakCount, highscoreCount);
   gameModal.classList.remove("hidden");
+  syncMusicToggles();
+  playMusic("whos");
+}
+
+// Stop the Who's That music however the game modal gets closed
+if (gameModal) {
+  new MutationObserver(() => {
+    if (gameModal.classList.contains("hidden")) stopMusic();
+  }).observe(gameModal, { attributes: true, attributeFilter: ["class"] });
 }
 
 initQuizHub({ onWhosThat: openWhosThatGame });

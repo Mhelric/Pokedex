@@ -4,6 +4,7 @@
 // ==========================================
 
 import { escapeHtml } from "./utils.js";
+import { playMusic, stopMusic, musicToggleHtml } from "./chiptune.js";
 
 const GENS = [
   { gen: 1, region: "Kanto", start: 1, end: 151 },
@@ -142,7 +143,7 @@ function ensureRoot() {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Quiz");
-  root.innerHTML = `<div class="modal-card quiz-hub-card">${closeBtnHtml()}<div class="quiz-hub-body"></div></div>`;
+  root.innerHTML = `<div class="modal-card quiz-hub-card">${musicToggleHtml("quiz-music-toggle")}${closeBtnHtml()}<div class="quiz-hub-body"></div></div>`;
   document.body.appendChild(root);
 
   root.addEventListener("click", (e) => {
@@ -306,6 +307,7 @@ async function startRun(resume = null) {
   }
   startTimer();
   saveRun();
+  playMusic("rush");
 }
 
 function renderGame() {
@@ -473,6 +475,7 @@ function finishRun(gaveUp) {
   state.finished = true;
   stopTimer();
   clearSavedRun();
+  stopMusic();
   // Reveal what was missed
   state.pool.forEach((s) => {
     if (state.found.has(s.id)) return;
@@ -517,6 +520,7 @@ function startTimer() {
 }
 
 function pauseRun() {
+  stopMusic();
   if (state.timerHandle && !state.finished) saveRun();
   stopTimer();
 }
