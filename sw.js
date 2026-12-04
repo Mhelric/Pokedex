@@ -1,5 +1,5 @@
 // sw.js
-const SHELL_CACHE = "pokedex-shell-v27";
+const SHELL_CACHE = "pokedex-shell-v28";
 const API_CACHE = "pokedex-api-v1";
 const MAX_API_ENTRIES = 120;
 

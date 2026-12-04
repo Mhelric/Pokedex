@@ -116,3 +116,34 @@ export function evolutionItemImg(requirement, explicitItem) {
   if (!slug) return "";
   return `<img class="evo-item-sprite" src="${ITEM_SPRITE_BASE}${slug}.png" alt="" loading="lazy" decoding="async" onerror="this.remove()" />`;
 }
+
+/**
+ * Small glyphs for special evolution conditions (time, weather, trade, etc).
+ */
+const EVO_CONDITION_ICONS = [
+  { key: "night", test: /night|dusk|midnight/i, label: "At night", svg: `<path d="M14.5 2.5a9.5 9.5 0 1 0 7 15.8A8 8 0 0 1 14.5 2.5z"/>` },
+  { key: "day", test: /\bday\b|daytime/i, label: "During the day", svg: `<circle cx="12" cy="12" r="4.5"/><path d="M11 1.5h2v3.5h-2zM11 19h2v3.5h-2zM1.5 11h3.5v2H1.5zM19 11h3.5v2H19zM4.2 5.6l1.4-1.4 2.5 2.5-1.4 1.4zM15.9 17.3l1.4-1.4 2.5 2.5-1.4 1.4zM4.2 18.4l2.5-2.5 1.4 1.4-2.5 2.5zM15.9 6.7l2.5-2.5 1.4 1.4-2.5 2.5z"/>` },
+  { key: "upside", test: /upside down/i, label: "Hold device upside down", svg: `<path d="M7 1.5h10a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-17a2 2 0 0 1 2-2zm0 3v13h10v-13zm4 15.5v1.5h2V20z" transform="rotate(180 12 12)"/><path d="M12 8.2 15 11.5h-2v4h-2v-4H9z" transform="rotate(180 12 12)"/>` },
+  { key: "rain", test: /rain/i, label: "While raining", svg: `<path d="M7 14.5a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18 7a3.8 3.8 0 0 1-.5 7.5zM8 16.5h2l-1.5 4.5h-2zM12.5 16.5h2L13 21h-2zM17 16.5h2L17.5 21h-2z"/>` },
+  { key: "trade", test: /trade/i, label: "Trade", svg: `<path d="M16.5 2.5 21.5 7l-5 4.5V8.5H4v-3h12.5zM7.5 12.5v3H20v3H7.5v3L2.5 17z"/>` },
+  { key: "friendship", test: /friendship|affection/i, label: "Friendship", svg: `<path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/>` },
+  { key: "move", test: /knows/i, label: "Knows a move", svg: `<circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="3.2"/>` },
+  { key: "party", test: /in party/i, label: "Party member needed", svg: `<circle cx="9" cy="7.5" r="3.5"/><path d="M2 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5z"/><circle cx="17" cy="8.5" r="2.8"/><path d="M17.5 13.5c2.8.3 4.5 2.4 4.5 5.5h-4.3c0-2-.6-3.9-1.8-5.3z"/>` },
+  { key: "location", test: /\bat\s+[A-Z]|\bin\s+(Hisui|Alola|Galar|Paldea)/, label: "Specific location", svg: `<path d="M12 1.5A7.5 7.5 0 0 0 4.5 9c0 5.6 7.5 13.5 7.5 13.5S19.5 14.6 19.5 9A7.5 7.5 0 0 0 12 1.5zm0 10.2a2.7 2.7 0 1 1 0-5.4 2.7 2.7 0 0 1 0 5.4z"/>` },
+  { key: "female", test: /female/i, label: "Female only", svg: `<circle cx="12" cy="9.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M11 15h2v7h-2zM8.5 17.5h7v2h-7z"/>` },
+  { key: "male", test: /\(male\)/i, label: "Male only", svg: `<circle cx="10" cy="14" r="5.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M14 3.5h6.5V10h-2V6.9l-4.3 4.3-1.4-1.4 4.3-4.3H14z"/>` },
+  { key: "stats", test: /Atk\s*[<>=]\s*Def/i, label: "Attack vs Defense", svg: `<path d="M3 21 13.5 10.5l-1.6-1.6L14 6.8l5.2 5.2-2.1 2.1-1.6-1.6L5 23zM14.5 2l7.5 7.5-1.4 1.4L13.1 3.4z"/>` },
+  { key: "shed", test: /open slot|pok[eé] ball/i, label: "Empty party slot and Poke Ball", svg: `<circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M2.5 11h19v2h-19z"/><circle cx="12" cy="12" r="3.2"/>` },
+  { key: "special", test: /recoil|steps|spin|critical|damage|gimmighoul|coins/i, label: "Special condition", svg: `<path d="M12 2.4l2.92 6.08 6.71.93-4.88 4.68 1.19 6.67L12 17.56l-5.94 3.2 1.19-6.67-4.88-4.68 6.71-.93L12 2.4z"/>` },
+];
+
+export function evolutionConditionIcons(requirement) {
+  const req = String(requirement || "");
+  if (!req) return "";
+  return EVO_CONDITION_ICONS.filter((c) => c.test.test(req))
+    .map(
+      (c) =>
+        `<svg class="evo-cond-icon evo-cond-${c.key}" viewBox="0 0 24 24" fill="currentColor" role="img" aria-label="${c.label}"><title>${c.label}</title>${c.svg}</svg>`
+    )
+    .join("");
+}

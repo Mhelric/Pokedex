@@ -13,7 +13,7 @@ import {
 import { getTeam, getTeamIds } from "./team.js";
 import { isPokemonCaught, isPokemonFavorite } from "./storage.js";
 import { escapeHtml } from "./utils.js";
-import { svgIcon, typeIcon, typeBadge, evolutionItemImg } from "./icons.js";
+import { svgIcon, typeIcon, typeBadge, evolutionItemImg, evolutionConditionIcons } from "./icons.js";
 
 export const GAME_VERSIONS = [
   {
@@ -445,7 +445,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
     const regularBranchesHtml = evolvesTo.map((child) => `
       <div class="evo-branch-col">
         <div class="evo-connector-badge">
-          <span class="evo-trigger-pill">${evolutionItemImg(child.evolutionRequirement, child.evolutionItem)}<span>${child.evolutionRequirement || "Level up"}</span></span>
+          <span class="evo-trigger-pill">${evolutionItemImg(child.evolutionRequirement, child.evolutionItem)}${evolutionConditionIcons(child.evolutionRequirement)}<span>${child.evolutionRequirement || "Level up"}</span></span>
           <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
         </div>
         ${buildEvolutionTreeHtml(child, currentRawName)}
@@ -470,7 +470,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
   const standardBranchesHtml = evolvesTo.map((child) => `
     <div class="evo-branch-col">
       <div class="evo-connector-badge">
-        <span class="evo-trigger-pill">${evolutionItemImg(child.evolutionRequirement, child.evolutionItem)}<span>${child.evolutionRequirement || "Level up"}</span></span>
+        <span class="evo-trigger-pill">${evolutionItemImg(child.evolutionRequirement, child.evolutionItem)}${evolutionConditionIcons(child.evolutionRequirement)}<span>${child.evolutionRequirement || "Level up"}</span></span>
         <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
       </div>
       ${buildEvolutionTreeHtml(child, currentRawName)}

@@ -4646,3 +4646,25 @@ button:focus-visible,
 .type-tint-bug { color: #aabb22; }
 .type-tint-steel { color: #8a8aa0; }
 .type-tint-fairy { color: #ee99ee; }
+
+/* Evolution condition icons */
+.evo-cond-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.evo-cond-night { color: #4338ca; }
+.evo-cond-day { color: #f59e0b; }
+.evo-cond-upside { color: #0f766e; }
+.evo-cond-rain { color: #0284c7; }
+.evo-cond-trade { color: #7c3aed; }
+.evo-cond-friendship { color: #e11d48; }
+.evo-cond-move { color: #475569; }
+.evo-cond-party { color: #2563eb; }
+.evo-cond-location { color: #16a34a; }
+.evo-cond-female { color: #db2777; }
+.evo-cond-male { color: #2563eb; }
+.evo-cond-stats { color: #b45309; }
+.evo-cond-shed { color: #dc2626; }
+.evo-cond-special { color: #ca8a04; }
+.evo-trigger-pill { flex-wrap: wrap; }
