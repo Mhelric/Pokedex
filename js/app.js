@@ -734,11 +734,13 @@ async function loadScrollBatch(isFirstBatch = false) {
   if (!isFirstBatch) {
     let scrollLoader = document.getElementById("scroll-loader");
     if (!scrollLoader) {
-      scrollLoader = document.createElement("p");
+      scrollLoader = document.createElement("div");
       scrollLoader.id = "scroll-loader";
-      scrollLoader.className = "loading-msg";
-      scrollLoader.textContent = "Loading more Pokémon...";
-      gridContainer.appendChild(scrollLoader);
+      scrollLoader.className = "scroll-skeleton-row";
+      scrollLoader.setAttribute("aria-label", "Loading more Pokémon");
+      renderSkeletonGrid(scrollLoader, 2);
+      const sentinel = gridContainer.querySelector("#grid-sentinel");
+      gridContainer.insertBefore(scrollLoader, sentinel || null);
     }
   }
 
@@ -808,16 +810,7 @@ async function applyCombinedFilters() {
   if (resultsCountBadge) {
     resultsCountBadge.textContent = "Scanning Pokédex...";
   }
-  if (spriteDisplayMode === "pixel") {
-    gridContainer.innerHTML = `
-      <div class="search-loader-container">
-        <div class="pokeball-spinner"></div>
-        <span class="search-loader-text">Filtering Pokédex...</span>
-      </div>
-    `;
-  } else {
-    renderSkeletonGrid(gridContainer, 8);
-  }
+  renderSkeletonGrid(gridContainer, 8);
 
   try {
     let candidateList = [];
@@ -956,7 +949,7 @@ async function applyCombinedFilters() {
       searchStatusLive.textContent = `Showing ${uniqueIdentifiers.length} Pokémon`;
     }
 
-    gridContainer.innerHTML = "";
+    // Keep the skeleton visible until the first batch replaces it (no blank flash)
     await loadScrollBatch(true);
   } catch (error) {
     if (error.name === "AbortError" || signal.aborted) return;
@@ -1010,6 +1003,8 @@ function getModalNavNeighbors(pokemon) {
   return { prevId: null, nextId: null, hasPrev: false, hasNext: false };
 }
 
+const shinyTapState = { count: 0, last: 0 };
+
 function toggleModalShiny() {
   const primaryImg = document.getElementById("modal-primary-img");
   if (!primaryImg) return;
@@ -1027,11 +1022,6 @@ function toggleModalShiny() {
     : primaryImg.dataset.normalFallbacks || "";
   primaryImg.src = targetSrc;
 
-  const shinyBtn = document.getElementById("modal-shiny-btn");
-  if (shinyBtn) {
-    shinyBtn.classList.toggle("active", nextIsShiny);
-    shinyBtn.setAttribute("aria-pressed", String(nextIsShiny));
-  }
 
   // Pop animation
   primaryImg.classList.remove("anim-shiny-sparkle");
@@ -1707,8 +1697,15 @@ if (modalContent) {
     }
 
     // 1. Direct Artwork or Shiny Pill Click Shiny Toggle & Sparkle Burst
-    if (e.target.closest("#modal-primary-img") || e.target.closest("#modal-shiny-btn")) {
-      toggleModalShiny();
+    // Secret: triple-tap the artwork to reveal the shiny form
+    if (e.target.closest("#modal-primary-img")) {
+      const now = Date.now();
+      shinyTapState.count = now - shinyTapState.last < 450 ? shinyTapState.count + 1 : 1;
+      shinyTapState.last = now;
+      if (shinyTapState.count >= 3) {
+        shinyTapState.count = 0;
+        toggleModalShiny();
+      }
       return;
     }
 

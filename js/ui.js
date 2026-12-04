@@ -307,7 +307,7 @@ function renderBattleFormsRow(battleForms, currentRawName) {
             <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
           </div>
           <div class="evo-node battle-form-card ${isCurrent ? "active" : ""}" data-species="${form.name}" title="${form.displayName}">
-            <div class="battle-form-tag">${svgIcon("bolt", "mega-bolt-svg")} Mega Form</div>
+            <div class="battle-form-tag">Mega Form</div>
             <div class="evo-avatar-wrap">
               <img 
                 src="${primaryImg}" 
@@ -432,7 +432,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
             <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
           </div>
           <div class="evo-node battle-form-card ${isFormCurrent ? "active" : ""}" data-species="${form.name}">
-            <div class="battle-form-tag">${svgIcon("bolt", "mega-bolt-svg")} Mega Form</div>
+            <div class="battle-form-tag">Mega Form</div>
             <div class="evo-avatar-wrap">
               <img src="${primaryImg}" data-fallbacks="${escapeHtml(formFallbacks)}" alt="${escapeHtml(form.displayName)}" class="evo-img" loading="lazy" decoding="async" />
             </div>
@@ -712,23 +712,11 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
 
   containerElement.innerHTML = `
     <div class="modal-nav-strip">
-      <button type="button" id="modal-prev-btn" class="modal-nav-btn" ${navContext && !navContext.hasPrev ? "disabled" : ""} aria-label="Previous Pokémon" title="Previous Pokémon (←)">
-        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
-        <span>Prev</span>
-      </button>
       <span class="modal-nav-counter">${formattedId}</span>
-      <button type="button" id="modal-next-btn" class="modal-nav-btn" ${navContext && !navContext.hasNext ? "disabled" : ""} aria-label="Next Pokémon" title="Next Pokémon (→)">
-        <span>Next</span>
-        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-      </button>
     </div>
 
     <div class="modal-top-layout modal-hero-banner type-glow-${primaryType}">
       <div class="modal-image-container modal-image-wrapper">
-        <button type="button" id="modal-shiny-btn" class="modal-shiny-pill" aria-pressed="false" title="Toggle Shiny form">
-          <i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>
-          <span>Shiny</span>
-        </button>
         <img 
           id="modal-primary-img" 
           src="${normalImg}" 
@@ -738,11 +726,7 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
           data-shiny-fallbacks="${escapeHtml(shinyFallbacks)}"
           data-fallbacks="${escapeHtml(normalFallbacks)}"
           alt="${escapeHtml(pokemon.name)}" 
-          class="modal-image clickable-artwork" 
-          title="Click to toggle Shiny form"
-          tabindex="0"
-          role="button"
-          aria-label="Toggle Shiny artwork"
+          class="modal-image" draggable="false"
           decoding="async"
           fetchpriority="high"
         />
@@ -812,13 +796,13 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
           <span>Stat</span>
           <span>Base</span>
           <span class="meter-col"></span>
-          <span class="bound-title">Min (Lv 100)</span>
-          <span class="bound-title">Max (Lv 100)</span>
+          <span class="bound-title">Min</span>
+          <span class="bound-title">Max</span>
         </div>
         <div class="stats-calc-table">
           ${statRowsHtml}
         </div>
-        <p class="stat-legend-note">Min: 0 IVs, 0 EVs, Hindering Nature | Max: 31 IVs, 252 EVs, Beneficial Nature</p>
+        <p class="stat-legend-note">Level 100 range. Min: 0 IVs, 0 EVs, hindering nature. Max: 31 IVs, 252 EVs, beneficial nature.</p>
       </section>
 
       <section class="detail-section evolution-section">
@@ -885,6 +869,10 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
 
     <!-- Pinned Bottom Action Bar -->
     <div class="modal-bottom-action-bar">
+      <button type="button" id="modal-prev-btn" class="modal-step-btn" ${navContext && !navContext.hasPrev ? "disabled" : ""} aria-label="Previous Pokémon" title="Previous Pokémon (←)">
+        <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
+      </button>
+
       <button 
         type="button" 
         id="modal-caught-action" 
@@ -919,6 +907,10 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
         aria-label="Team Membership">
         <i class="fa-solid ${isInTeam ? 'fa-user-check' : 'fa-user-plus'}" aria-hidden="true"></i>
         <span>${isInTeam ? 'In Team' : 'Add Team'}</span>
+      </button>
+
+      <button type="button" id="modal-next-btn" class="modal-step-btn" ${navContext && !navContext.hasNext ? "disabled" : ""} aria-label="Next Pokémon" title="Next Pokémon (→)">
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
       </button>
     </div>
   `;

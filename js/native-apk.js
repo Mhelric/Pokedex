@@ -8,7 +8,7 @@ import { FALLBACK_APP_VERSION } from "./app-version.js";
 import { svgIcon } from "./icons.js";
 import { escapeHtml } from "./utils.js";
 
-const APP_VERSION_API = "https://pokedex-app-v01.vercel.app/api/app-version";
+const APP_VERSION_API = "https://pokedex-app-v1-0-4.vercel.app/api/app-version";
 const GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/Mhelric/Pokedex/releases/latest";
 const DEFAULT_APK_URL = "https://github.com/Mhelric/Pokedex/releases/latest/download/Pokedex.apk";
 const UPDATE_POLL_INTERVAL_MS = 120_000;
