@@ -483,7 +483,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
         ${nodeCard}
         ${battleFormsUnderNode}
       </div>
-      ${standardBranchesHtml ? `<div class="evo-stage-branches">${standardBranchesHtml}</div>` : ""}
+      ${standardBranchesHtml ? `<div class="evo-stage-branches${evolvesTo.length > 1 ? " evo-split" : ""}" data-count="${evolvesTo.length}">${standardBranchesHtml}</div>` : ""}
     </div>
   `;
 }

@@ -4703,3 +4703,35 @@ button:focus-visible,
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
+
+/* Split evolutions: keep 2-3 branches side by side, group them visually */
+.evo-stage-branches[data-count="2"],
+.evo-stage-branches[data-count="3"] {
+  flex-wrap: nowrap !important;
+  column-gap: 8px !important;
+}
+.evo-stage-branches[data-count="2"] > .evo-branch-col,
+.evo-stage-branches[data-count="3"] > .evo-branch-col {
+  flex: 1 1 0;
+  max-width: 150px;
+}
+.evo-split > .evo-branch-col {
+  padding: 8px 4px 10px;
+  border: 1px dashed #e2e8f0;
+  border-radius: 14px;
+  background: rgba(248, 250, 252, 0.6);
+}
+.evo-split .evo-node {
+  min-width: 0;
+  width: 100%;
+  max-width: 120px;
+  box-sizing: border-box;
+}
+.evo-split .evo-node .evo-name,
+.evo-split .evo-node span {
+  overflow-wrap: anywhere;
+}
+[data-theme="classic-dark"] .evo-split > .evo-branch-col {
+  border-color: #334155;
+  background: rgba(30, 41, 59, 0.5);
+}
