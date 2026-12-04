@@ -402,7 +402,14 @@ async function startBgMusic() {
   try {
     if (ctx.state === "suspended") await ctx.resume();
     const res = await fetch(BG_URL);
-    const buffer = await ctx.decodeAudioData(await res.arrayBuffer());
+    const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
+    // Keep one mono channel only: a decoded stereo float buffer of the loop is
+    // ~27 MB of RAM; quiet background music doesn't need the stereo image.
+    const buffer = ctx.createBuffer(1, decoded.length, decoded.sampleRate);
+    const mono = buffer.getChannelData(0);
+    const left = decoded.getChannelData(0);
+    const right = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : left;
+    for (let i = 0; i < mono.length; i++) mono[i] = (left[i] + right[i]) * 0.5;
     const loopStart = 0.5;
     bgGain = ctx.createGain();
     bgGain.gain.value = 0;

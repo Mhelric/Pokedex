@@ -313,7 +313,7 @@ function triggerPokeballOpening() {
 
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   if (reduce) {
-    overlay.classList.add("open", "opened");
+    overlay.remove();
     return;
   }
   // pop-in (CSS, 420ms) -> wobble -> flash -> spring open
@@ -323,7 +323,8 @@ function triggerPokeballOpening() {
     overlay.classList.remove("wobble");
     overlay.classList.add("open");
   }, 960);
-  setTimeout(() => overlay.classList.add("opened"), 1640);
+  // Drop the finished overlay so its layers and animations stop costing memory
+  setTimeout(() => overlay.remove(), 1640);
 }
 
 // Sparkle Burst Trigger (No Glow)

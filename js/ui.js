@@ -12,7 +12,7 @@ import {
 } from "./api.js";
 import { getTeam, getTeamIds } from "./team.js";
 import { isPokemonCaught, isPokemonFavorite } from "./storage.js";
-import { escapeHtml } from "./utils.js";
+import { escapeHtml, thumbImage } from "./utils.js";
 import { svgIcon, typeIcon, typeBadge, evolutionItemImg, evolutionConditionIcons } from "./icons.js";
 
 export const GAME_VERSIONS = [
@@ -111,7 +111,8 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
     displayImage = pokemon.sprite || `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/${pokemon.id}.png`;
   }
   displayImage = fixSpriteUrl(displayImage);
-  const cardFallbacks = buildSpriteFallbacks(pokemon, spriteMode, pokemon.rawName);
+  let cardFallbacks = buildSpriteFallbacks(pokemon, spriteMode, pokemon.rawName);
+  if (spriteMode === "artwork") ({ src: displayImage, fallbacks: cardFallbacks } = thumbImage(displayImage, 180, cardFallbacks));
 
   const abilitiesText = (pokemon.abilities || [])
     .slice(0, 2)
@@ -253,8 +254,8 @@ export function renderFavoritesGrid(pokemonList, containerElement) {
       const typeBadges = (p.types || [])
         .map((t) => typeBadge(t))
         .join("");
-      const officialArt = fixSpriteUrl(p.officialArtwork || p.image);
-      const favFallbacks = buildSpriteFallbacks(p, "artwork", p.rawName);
+      const { src: officialArt, fallbacks: favFallbacks } = thumbImage(
+        fixSpriteUrl(p.officialArtwork || p.image), 200, buildSpriteFallbacks(p, "artwork", p.rawName));
 
       return `
         <div class="fav-compact-card" data-id="${p.id}" tabindex="0" role="button" aria-label="Inspect ${escapeHtml(p.name)}">
@@ -645,8 +646,8 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
 
   const varietiesHtml = (pokemon.varieties || [])
     .map((v) => {
-      const varImg = fixSpriteUrl(v.image);
-      const varFallbacks = buildSpriteFallbacks(v.id, "artwork", v.rawName);
+      const { src: varImg, fallbacks: varFallbacks } = thumbImage(
+        fixSpriteUrl(v.image), 200, buildSpriteFallbacks(v.id, "artwork", v.rawName));
       return `
       <div class="variety-card-item ${v.rawName === pokemon.rawName ? 'active' : ''}" data-name="${v.rawName}">
         <div class="variety-thumb-wrap">
@@ -995,8 +996,8 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
         .map((t) => `<span class="type-dot type-${t}" title="${t}"></span>`)
         .join("");
 
-      const teamImg = fixSpriteUrl(pokemon.officialArtwork || pokemon.image);
-      const teamFallbacks = buildSpriteFallbacks(pokemon, "artwork", pokemon.rawName);
+      const { src: teamImg, fallbacks: teamFallbacks } = thumbImage(
+        fixSpriteUrl(pokemon.officialArtwork || pokemon.image), 200, buildSpriteFallbacks(pokemon, "artwork", pokemon.rawName));
 
       return `
       <div class="team-card" data-id="${pokemon.id}" tabindex="0" role="button" aria-label="Inspect ${escapeHtml(pokemon.name)}">

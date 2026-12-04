@@ -4908,3 +4908,17 @@ button:focus-visible,
   height: auto !important;
   min-height: 96px !important;
 }
+
+/* PERFORMANCE: no endless animations. The drifting full-screen gradient
+   (150% of the viewport) and the box-shadow/filter pulses on the sticky
+   header repainted every frame forever, keeping the CPU/GPU busy and the
+   page laggy on laptops. They stay as static glows instead. */
+.moving-bg::before {
+  animation: none;
+  will-change: auto;
+  transform: none;
+}
+.pokedex-lens,
+.pokedex-led {
+  animation: none;
+}
