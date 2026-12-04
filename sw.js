@@ -1,5 +1,5 @@
 // sw.js
-const SHELL_CACHE = "pokedex-shell-v60";
+const SHELL_CACHE = "pokedex-shell-v61";
 const API_CACHE = "pokedex-api-v1";
 const MAX_API_ENTRIES = 120;
 
@@ -76,6 +76,19 @@ async function trimCache(cacheName, maxItems) {
   }
 }
 
+// Only rewrite a cached file when it actually changed, so big files like
+// data/summaries.json (1.9 MB) aren't re-saved on every page load
+async function refreshShellCache(request, response) {
+  const cache = await caches.open(SHELL_CACHE);
+  const tag = response.headers.get("etag") || response.headers.get("last-modified");
+  if (tag) {
+    const cached = await cache.match(request);
+    const cachedTag = cached && (cached.headers.get("etag") || cached.headers.get("last-modified"));
+    if (cachedTag === tag) return;
+  }
+  await cache.put(request, response);
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
 
@@ -84,6 +97,7 @@ self.addEventListener("fetch", (event) => {
   // Bypass service worker for external CDN image and asset domains so browser fetches directly
   if (
     url.origin.includes("jsdelivr.net") ||
+    url.origin.includes("wsrv.nl") ||
     url.origin.includes("githubusercontent.com") ||
     url.origin.includes("pokemonshowdown.com") ||
     url.origin.includes("cloudflare.com") ||
@@ -123,7 +137,7 @@ self.addEventListener("fetch", (event) => {
       .then((networkResponse) => {
         if (networkResponse && networkResponse.ok) {
           const clone = networkResponse.clone();
-          caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, clone));
+          event.waitUntil(refreshShellCache(event.request, clone));
         }
         return networkResponse;
       })

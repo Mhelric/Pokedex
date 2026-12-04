@@ -351,15 +351,31 @@ const SFX = {
   },
 };
 
-// Put the audio engine to sleep shortly after the last sound when no music
-// is playing, so an idle page doesn't keep Chrome's audio pipeline busy.
+// Put the audio engine to sleep once nothing has played for a while, so an
+// idle page doesn't keep Chrome's audio pipeline busy. Not after every click:
+// waking the audio device back up on the next click can stutter on laptops.
 let idleTimer = null;
 function scheduleIdleSuspend() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     if (!current && ctx && ctx.state === "running") ctx.suspend();
+  }, 30000);
+}
+
+// Creating the audio engine blocks the page for ~0.5 s on Windows. Do it while
+// the page is idle after loading, not inside the first button click.
+function warmUpAudio() {
+  if (ctx) return;
+  if (ensureContext()) scheduleIdleSuspend();
+}
+function scheduleAudioWarmUp() {
+  setTimeout(() => {
+    if ("requestIdleCallback" in window) requestIdleCallback(warmUpAudio, { timeout: 5000 });
+    else warmUpAudio();
   }, 2500);
 }
+if (document.readyState === "complete") scheduleAudioWarmUp();
+else window.addEventListener("load", scheduleAudioWarmUp, { once: true });
 
 export function playSfx(name) {
   if (muted || !SFX[name] || !ensureSfx()) return;

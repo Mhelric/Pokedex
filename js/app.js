@@ -24,6 +24,7 @@ import {
   scanUploadedFile,
 } from "./scanner.js";
 import {
+  createPokemonCard,
   renderPokemonGrid,
   renderSkeletonGrid,
   renderTeamGrid,
@@ -758,30 +759,65 @@ function syncCardToggleState(pokeId) {
 }
 
 function reRenderGrid() {
-  if (gridContainer) {
+  if (!gridContainer) return;
+  if (currentDisplayedPokemon.length === 0) {
     gridContainer.classList.toggle("pc-box-layout", spriteDisplayMode === "pixel");
+    return;
   }
-  if (currentDisplayedPokemon.length > 0) {
-    // Rebuilding hundreds of scrolled-in cards (and refetching all their
-    // images) at once is what made switching sprite modes lag. Keep only the
-    // first screenful and let infinite scroll bring the rest back lazily.
-    const keep = getScrollBatchSize() * 2;
-    if (scrollState.active && currentDisplayedPokemon.length > keep) {
-      const last = currentDisplayedPokemon[keep - 1];
-      const ids = [last.rawName, last.name, last.id, String(last.id)];
-      const idx = (scrollState.fullList || []).findIndex((x) => ids.includes(x));
-      if (idx >= 0) {
-        abortBackgroundOperations();
-        scrollState.loading = false;
-        currentDisplayedPokemon = currentDisplayedPokemon.slice(0, keep);
-        scrollState.currentIndex = idx + 1;
-        scrollState.hasMore = idx + 1 < scrollState.fullList.length;
-        gridContainer.scrollTop = 0;
-      }
+
+  // Remember which Pokémon is at the top of the screen so the switch keeps it
+  // in view instead of jumping back to #001 (measured in the old layout)
+  const gridTop = gridContainer.getBoundingClientRect().top;
+  let anchorIndex = 0;
+  for (const el of gridContainer.children) {
+    if (!el.dataset?.id) continue;
+    if (el.getBoundingClientRect().bottom > gridTop) {
+      anchorIndex = Math.max(0, currentDisplayedPokemon.findIndex((p) => String(p.id) === el.dataset.id));
+      break;
     }
-    renderPokemonGrid(currentDisplayedPokemon, gridContainer, spriteDisplayMode, false);
-    ensureGridSentinel();
   }
+
+  // Only the cards around that spot are built now; the rest start as
+  // placeholders and the grid window fills them in as they come into range
+  const from = anchorIndex - GRID_REBUILD_BEFORE;
+  const to = anchorIndex + GRID_REBUILD_AFTER;
+  gridContainer.classList.toggle("pc-box-layout", spriteDisplayMode === "pixel");
+  resetGridWindow();
+  gridContainer.innerHTML = currentDisplayedPokemon
+    .map((p, i) =>
+      i >= from && i <= to
+        ? createPokemonCard(p, spriteDisplayMode)
+        : `<div class="card-placeholder" data-id="${p.id}"></div>`
+    )
+    .join("");
+
+  const anchorId = currentDisplayedPokemon[anchorIndex]?.id;
+  const anchorCard = gridContainer.querySelector(`.pokemon-card[data-id="${anchorId}"]`);
+  if (anchorCard) {
+    scrollGridTo(anchorCard);
+    // Size placeholders like a real card in the new mode, then re-align
+    if (anchorCard.offsetHeight > 0) {
+      gridContainer.style.setProperty("--card-ph-h", `${anchorCard.offsetHeight}px`);
+      scrollGridTo(anchorCard);
+    }
+    // Cards only reach their real height once they first render, which
+    // pushes the anchor down; put it back unless the user has scrolled since
+    const alignedTop = gridContainer.scrollTop;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!anchorCard.isConnected || Math.abs(gridContainer.scrollTop - alignedTop) > 1) return;
+      gridContainer.style.setProperty("--card-ph-h", `${anchorCard.offsetHeight}px`);
+      scrollGridTo(anchorCard);
+    }));
+  } else {
+    gridContainer.scrollTop = 0;
+  }
+
+  ensureGridSentinel();
+  syncGridWindow();
+}
+
+function scrollGridTo(el) {
+  gridContainer.scrollTop += el.getBoundingClientRect().top - gridContainer.getBoundingClientRect().top;
 }
 
 function setupCustomDropdown(dropdownId, onSelectCallback) {
@@ -863,6 +899,7 @@ function renderBatchRetryBanner(failedItems) {
           currentDisplayedPokemon = [...currentDisplayedPokemon, ...pokemonList];
           renderPokemonGrid(pokemonList, gridContainer, spriteDisplayMode, true);
           ensureGridSentinel();
+          syncGridWindow();
         }
         if (failed.length > 0) {
           renderBatchRetryBanner(failed);
@@ -883,7 +920,25 @@ function getScrollBatchSize() {
   return Math.min(48, Math.max(24, cols * 4));
 }
 
+// A game overlay is up: keep the page's own work (scroll batches, image
+// loads, repaints) out of the way so the game doesn't hitch.
+function isGameOpen() {
+  return document.body.classList.contains("game-open") || document.body.classList.contains("quiz-hub-open");
+}
+
+new MutationObserver(() => {
+  if (isGameOpen()) {
+    abortBackgroundOperations();
+  } else if (gridObserver && gridSentinel) {
+    // Resume batches the game held back: re-observing makes the observer
+    // report the sentinel again if it is already in view
+    gridObserver.unobserve(gridSentinel);
+    gridObserver.observe(gridSentinel);
+  }
+}).observe(document.body, { attributes: true, attributeFilter: ["class"] });
+
 async function loadScrollBatch(isFirstBatch = false) {
+  if (!isFirstBatch && isGameOpen()) return;
   if (!scrollState.active || scrollState.loading || !scrollState.hasMore) return;
 
   const signal = createBackgroundSignal();
@@ -925,6 +980,7 @@ async function loadScrollBatch(isFirstBatch = false) {
       renderBatchRetryBanner(failed);
     }
     ensureGridSentinel();
+    syncGridWindow();
 
     scrollState.currentIndex = nextIndex;
     scrollState.hasMore = hasMore;
@@ -961,8 +1017,84 @@ function ensureGridSentinel() {
   }
 }
 
+// --- Grid window ---
+// Infinite scroll used to keep every card it had ever shown (about 50
+// elements each), so after a long scroll the page held 50,000+ elements and
+// every scroll frame, theme change and panel had to work through all of them.
+// Cards that scroll far out of view are now swapped for empty boxes of the
+// same height, and swapped back well before they come near the screen again.
+const GRID_WINDOW_MARGIN = "1600px 0px";
+const GRID_REBUILD_BEFORE = 16;
+const GRID_REBUILD_AFTER = 40;
+let gridWindowObserver = null;
+let gridWindowWatched = new WeakSet();
+let gridCardData = new Map();
+
+function getGridWindowObserver() {
+  if (!gridWindowObserver && gridContainer && "IntersectionObserver" in window) {
+    gridWindowObserver = new IntersectionObserver(onGridWindowChange, {
+      root: gridContainer,
+      rootMargin: GRID_WINDOW_MARGIN,
+    });
+  }
+  return gridWindowObserver;
+}
+
+function onGridWindowChange(entries) {
+  for (const entry of entries) {
+    const el = entry.target;
+    if (!el.isConnected) continue;
+    const isPlaceholder = el.classList.contains("card-placeholder");
+    if (entry.isIntersecting && isPlaceholder) {
+      const pokemon = gridCardData.get(el.dataset.id);
+      if (pokemon) swapGridElement(el, htmlToElement(createPokemonCard(pokemon, spriteDisplayMode)));
+    } else if (!entry.isIntersecting && !isPlaceholder) {
+      const placeholder = document.createElement("div");
+      placeholder.className = "card-placeholder";
+      placeholder.dataset.id = el.dataset.id;
+      const height = Math.round(entry.boundingClientRect.height);
+      if (height > 0) placeholder.style.height = `${height}px`;
+      swapGridElement(el, placeholder);
+    }
+  }
+}
+
+function htmlToElement(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html.trim();
+  return template.content.firstElementChild;
+}
+
+function swapGridElement(oldEl, newEl) {
+  if (!newEl) return;
+  gridWindowObserver.unobserve(oldEl);
+  oldEl.replaceWith(newEl);
+  gridWindowWatched.add(newEl);
+  gridWindowObserver.observe(newEl);
+}
+
+// Start watching any cards added since the last call
+function syncGridWindow() {
+  const observer = getGridWindowObserver();
+  if (!observer) return;
+  gridCardData = new Map(currentDisplayedPokemon.map((p) => [String(p.id), p]));
+  for (const el of gridContainer.children) {
+    if (gridWindowWatched.has(el)) continue;
+    if (el.classList.contains("pokemon-card") || el.classList.contains("card-placeholder")) {
+      gridWindowWatched.add(el);
+      observer.observe(el);
+    }
+  }
+}
+
+function resetGridWindow() {
+  gridWindowObserver?.disconnect();
+  gridWindowWatched = new WeakSet();
+}
+
 async function applyCombinedFilters() {
   abortBackgroundOperations();
+  resetGridWindow();
   const signal = createBackgroundSignal();
   renderActiveFilterChips();
   scrollState.active = false;
@@ -2119,6 +2251,7 @@ function openWhosThatGame() {
   if (nextPokemonBtn) nextPokemonBtn.style.display = "none";
   startNewRound(gameImg, gameOptions, gameFeedback, streakCount, highscoreCount);
   gameModal.classList.remove("hidden");
+  document.body.classList.add("game-open");
   syncMusicToggles();
   playMusic("whos");
 }
@@ -2126,7 +2259,10 @@ function openWhosThatGame() {
 // Stop the Who's That music however the game modal gets closed
 if (gameModal) {
   new MutationObserver(() => {
-    if (gameModal.classList.contains("hidden")) stopMusic();
+    if (gameModal.classList.contains("hidden")) {
+      stopMusic();
+      document.body.classList.remove("game-open");
+    }
   }).observe(gameModal, { attributes: true, attributeFilter: ["class"] });
 }
 
@@ -2417,8 +2553,18 @@ async function checkAndFillViewport() {
   }
 }
 
+let themeSwitchFrame = 0;
+
 function applyTheme(themeName) {
   const activeTheme = themeName || "default";
+  // Switch colours in one step: otherwise every card and button animates to
+  // the new theme at once (thousands of transitions in the same frame)
+  const root = document.documentElement;
+  root.classList.add("theme-switching");
+  cancelAnimationFrame(themeSwitchFrame);
+  themeSwitchFrame = requestAnimationFrame(() => {
+    themeSwitchFrame = requestAnimationFrame(() => root.classList.remove("theme-switching"));
+  });
   if (activeTheme === "default") {
     document.documentElement.removeAttribute("data-theme");
     localStorage.setItem("app_theme", "default");

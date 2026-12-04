@@ -509,11 +509,9 @@ body,
 }
 
 [data-theme="classic-dark"] .bottom-nav-inner {
-  background: rgba(19, 27, 46, 0.85) !important;
+  background: rgba(19, 27, 46, 0.97) !important;
   border: 1px solid var(--dark-border) !important;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
 }
 
 [data-theme="classic-dark"] .bottom-nav-item:not(.highlight-btn) {
@@ -1821,10 +1819,8 @@ body[data-theme="bloom"] {
 
 /* Header & Lens */
 [data-theme="bloom"] .app-header {
-  background: rgba(255, 255, 255, 0.92) !important;
+  background: rgba(255, 255, 255, 0.97) !important;
   border-bottom: 2px solid var(--bloom-border) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
   box-shadow: 0 4px 20px rgba(244, 114, 182, 0.15) !important;
 }
 
@@ -2040,8 +2036,7 @@ body[data-theme="bloom"] {
 
 /* Modals Shell */
 [data-theme="bloom"] .modal-overlay {
-  background: rgba(74, 32, 64, 0.45) !important;
-  backdrop-filter: blur(10px) !important;
+  background: rgba(74, 32, 64, 0.62) !important;
 }
 
 [data-theme="bloom"] #pokemon-modal .modal-card,
