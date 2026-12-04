@@ -5,6 +5,7 @@
 import { fetchPokemonMinigame, buildSpriteFallbacks, fixSpriteUrl } from "./api.js";
 import { svgIcon } from "./icons.js";
 import { escapeHtml } from "./utils.js";
+import { playSfx } from "./chiptune.js";
 
 let currentTarget = null;
 // Streak survives closing the game or reloading the page
@@ -216,6 +217,7 @@ export function handleGuess(
     }
   });
 
+  playSfx(isCorrect ? "win" : "wrong");
   if (isCorrect) {
     currentStreak++;
     if (currentStreak > highScore) {

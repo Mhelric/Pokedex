@@ -233,7 +233,7 @@ export function onMusicMuteChange(fn) {
 
 /** Small speaker toggle button markup shared by both games */
 export function musicToggleHtml(extraClass = "") {
-  return `<button type="button" class="music-toggle ${extraClass} ${muted ? "muted" : ""}" data-music-toggle aria-pressed="${!muted}" aria-label="${muted ? "Turn music on" : "Turn music off"}" title="${muted ? "Music off" : "Music on"}">
+  return `<button type="button" class="music-toggle ${extraClass} ${muted ? "muted" : ""}" data-music-toggle aria-pressed="${!muted}" aria-label="${muted ? "Turn sound on" : "Turn sound off"}" title="${muted ? "Sound off" : "Sound on"}">
     <i class="fa-solid ${muted ? "fa-volume-xmark" : "fa-music"}" aria-hidden="true"></i>
   </button>`;
 }
@@ -242,8 +242,8 @@ export function syncMusicToggles() {
   document.querySelectorAll("[data-music-toggle]").forEach((btn) => {
     btn.classList.toggle("muted", muted);
     btn.setAttribute("aria-pressed", String(!muted));
-    btn.setAttribute("aria-label", muted ? "Turn music on" : "Turn music off");
-    btn.title = muted ? "Music off" : "Music on";
+    btn.setAttribute("aria-label", muted ? "Turn sound on" : "Turn sound off");
+    btn.title = muted ? "Sound off" : "Sound on";
     const icon = btn.querySelector("i");
     if (icon) icon.className = `fa-solid ${muted ? "fa-volume-xmark" : "fa-music"}`;
   });
@@ -264,3 +264,86 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") ctx.suspend();
   else if (current) ctx.resume();
 });
+
+// ==========================================
+// SOUND EFFECTS (share the same on/off button as the music)
+// ==========================================
+let sfxGain = null;
+
+function ensureSfx() {
+  if (!ensureContext()) return false;
+  if (ctx.state === "suspended") ctx.resume();
+  if (!sfxGain) {
+    sfxGain = ctx.createGain();
+    sfxGain.gain.value = 0.9;
+    sfxGain.connect(ctx.destination);
+  }
+  return true;
+}
+
+function sfxTone(f, start, dur, { type = "square", vol = 0.12, duty = 0.5, slideTo = 0 } = {}) {
+  const t = ctx.currentTime + start;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  if (type === "square" && duty !== 0.5) {
+    const n = 32;
+    const real = new Float32Array(n);
+    const imag = new Float32Array(n);
+    for (let k = 1; k < n; k++) imag[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * duty);
+    osc.setPeriodicWave(ctx.createPeriodicWave(real, imag));
+  } else {
+    osc.type = type;
+  }
+  osc.frequency.setValueAtTime(f, t);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(vol, t + 0.005);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(sfxGain);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+const SFX = {
+  // Quick rising two-note chirp
+  correct() {
+    sfxTone(freq("E6"), 0, 0.07, { duty: 0.25 });
+    sfxTone(freq("B6"), 0.06, 0.14, { duty: 0.25 });
+  },
+  // Bright three-note jingle for a correct Who's That guess
+  win() {
+    ["C6", "E6", "G6"].forEach((n, i) => sfxTone(freq(n), i * 0.08, 0.1, { duty: 0.25 }));
+    sfxTone(freq("C7"), 0.24, 0.3, { duty: 0.25, vol: 0.1 });
+  },
+  // Low descending buzz
+  wrong() {
+    sfxTone(freq("D4"), 0, 0.14, { duty: 0.5, vol: 0.1 });
+    sfxTone(freq("A3"), 0.12, 0.26, { duty: 0.5, vol: 0.1, slideTo: freq("F3") });
+  },
+  // Soft blip for buttons / generation complete
+  blip() {
+    sfxTone(freq("A5"), 0, 0.05, { duty: 0.125, vol: 0.07 });
+  },
+  genDone() {
+    ["G5", "C6", "E6", "G6", "C7"].forEach((n, i) => sfxTone(freq(n), i * 0.06, 0.12, { duty: 0.25, vol: 0.09 }));
+  },
+  // Clock tick for the last seconds
+  tick() {
+    sfxTone(1800, 0, 0.03, { type: "square", duty: 0.125, vol: 0.05 });
+  },
+  // Victory fanfare
+  fanfare() {
+    const notes = [["C5", 0, 0.12], ["C5", 0.13, 0.12], ["C5", 0.26, 0.12], ["C5", 0.39, 0.3], ["G#4", 0.72, 0.3], ["A#4", 1.05, 0.3], ["C5", 1.38, 0.15], ["A#4", 1.55, 0.1], ["C5", 1.68, 0.6]];
+    notes.forEach(([n, s, d]) => sfxTone(freq(n) * 2, s, d, { duty: 0.25, vol: 0.11 }));
+    [["C3", 0], ["G#2", 0.72], ["A#2", 1.05], ["C3", 1.38]].forEach(([n, s]) => sfxTone(freq(n), s, 0.32, { type: "triangle", vol: 0.25 }));
+  },
+  // Run over (time up / gave up)
+  end() {
+    ["G5", "E5", "C5", "G4"].forEach((n, i) => sfxTone(freq(n), i * 0.12, 0.16, { duty: 0.5, vol: 0.09 }));
+  },
+};
+
+export function playSfx(name) {
+  if (muted || !SFX[name] || !ensureSfx()) return;
+  SFX[name]();
+}

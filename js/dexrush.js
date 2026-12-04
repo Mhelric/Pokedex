@@ -4,7 +4,7 @@
 // ==========================================
 
 import { escapeHtml } from "./utils.js";
-import { playMusic, stopMusic, musicToggleHtml } from "./chiptune.js";
+import { playMusic, stopMusic, musicToggleHtml, playSfx } from "./chiptune.js";
 
 const GENS = [
   { gen: 1, region: "Kanto", start: 1, end: 151 },
@@ -451,7 +451,13 @@ function acceptMon(mon) {
   if (ticker) {
     ticker.innerHTML = `<span class="rush-tick">${sprite(mon.id)}<span>${escapeHtml(mon.display)}</span><em>#${mon.id}</em></span>`;
   }
-  if (state.found.size === state.pool.length) finishRun(false);
+  if (state.found.size === state.pool.length) {
+    finishRun(false);
+    return;
+  }
+  const gen = GENS.find((g) => mon.id >= g.start && mon.id <= g.end);
+  const genDone = gen && state.pool.filter((s) => s.id >= gen.start && s.id <= gen.end).every((s) => state.found.has(s.id));
+  playSfx(genDone ? "genDone" : "correct");
 }
 
 function updateCounts() {
@@ -476,6 +482,7 @@ function finishRun(gaveUp) {
   stopTimer();
   clearSavedRun();
   stopMusic();
+  playSfx(state.found.size === state.pool.length ? "fanfare" : "end");
   // Reveal what was missed
   state.pool.forEach((s) => {
     if (state.found.has(s.id)) return;
@@ -506,6 +513,11 @@ function startTimer() {
       const left = state.timerMin * 60000 - elapsed;
       el.textContent = formatTime(left);
       el.classList.toggle("low", left <= 30000);
+      const secLeft = Math.ceil(left / 1000);
+      if (left > 0 && secLeft <= 10 && secLeft !== state.lastTickSec) {
+        state.lastTickSec = secLeft;
+        playSfx("tick");
+      }
       if (left <= 0) finishRun(false);
     } else {
       el.textContent = formatTime(elapsed);
@@ -532,6 +544,7 @@ function stopTimer() {
 
 // ---------- events ----------
 function onHubClick(e) {
+  if (e.target.closest(".qh-chip, .qh-link, .qh-back, .qh-choice")) playSfx("blip");
   const genChip = e.target.closest("[data-gen]");
   if (genChip && genChip.classList.contains("qh-chip")) {
     const g = Number(genChip.dataset.gen);
