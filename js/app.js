@@ -440,7 +440,7 @@ function nativeSpeak(text, presetKey, { onStart, onEnd } = {}) {
   let pitch = preset.pitch;
   if (preset.gender === "male") pitch = Math.min(pitch, 0.75);
   // Plain ASCII: some Android engines fail the whole utterance on "é" etc.
-  const safeText = text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^ -~]/g, " ");
+  const safeText = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7E]/g, " ");
   const id = ++nativeSpeechId;
   nativeSpeaking = true;
   onStart?.();
@@ -453,12 +453,28 @@ function nativeSpeak(text, presetKey, { onStart, onEnd } = {}) {
         return new Promise((r) => setTimeout(r, 500)).then(() => attempt(tries - 1));
       });
   attempt(2)
-    .catch((err) => console.warn("Narrator failed", err))
+    .catch((err) => {
+      console.warn("Narrator failed", err);
+      offerVoiceInstall();
+    })
     .finally(() => {
       if (id !== nativeSpeechId) return; // a newer line already took over
       nativeSpeaking = false;
       onEnd?.();
     });
+}
+
+// Many phones (e.g. Xiaomi/HyperOS) ship without a usable text-to-speech
+// voice, so speaking fails silently. Offer to open Android's voice installer.
+let voiceInstallOffered = false;
+function offerVoiceInstall() {
+  if (!NativeTTS || voiceInstallOffered) return;
+  voiceInstallOffered = true;
+  const ok = window.confirm(
+    "This phone has no text-to-speech voice set up, so the narrator can't talk.\n\n" +
+      "Install one now? (Pick \"Speech Services by Google\" if asked, then set it as the preferred engine.)"
+  );
+  if (ok) NativeTTS.openInstall().catch(() => {});
 }
 
 function stopNarration() {
