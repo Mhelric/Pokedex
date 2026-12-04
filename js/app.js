@@ -725,6 +725,13 @@ function renderBatchRetryBanner(failedItems) {
   }
 }
 
+// Pixel cells are tiny, so fetch enough to fill several rows on wide screens
+function getScrollBatchSize() {
+  if (spriteDisplayMode !== "pixel") return 10;
+  const cols = Math.max(4, Math.floor((gridContainer?.clientWidth || 360) / 82));
+  return Math.min(48, Math.max(24, cols * 4));
+}
+
 async function loadScrollBatch(isFirstBatch = false) {
   if (!scrollState.active || scrollState.loading || !scrollState.hasMore) return;
 
@@ -738,7 +745,7 @@ async function loadScrollBatch(isFirstBatch = false) {
       scrollLoader.id = "scroll-loader";
       scrollLoader.className = "scroll-skeleton-row";
       scrollLoader.setAttribute("aria-label", "Loading more Pokémon");
-      renderSkeletonGrid(scrollLoader, 2);
+      renderSkeletonGrid(scrollLoader, spriteDisplayMode === "pixel" ? 12 : 2);
       const sentinel = gridContainer.querySelector("#grid-sentinel");
       gridContainer.insertBefore(scrollLoader, sentinel || null);
     }
@@ -748,7 +755,7 @@ async function loadScrollBatch(isFirstBatch = false) {
     const { pokemonList, failed, nextIndex, hasMore } = await fetchPokemonBatch(
       scrollState.fullList,
       scrollState.currentIndex,
-      10,
+      getScrollBatchSize(),
       signal
     );
 
@@ -810,7 +817,8 @@ async function applyCombinedFilters() {
   if (resultsCountBadge) {
     resultsCountBadge.textContent = "Scanning Pokédex...";
   }
-  renderSkeletonGrid(gridContainer, 8);
+  gridContainer.classList.toggle("pc-box-layout", spriteDisplayMode === "pixel");
+  renderSkeletonGrid(gridContainer, spriteDisplayMode === "pixel" ? 36 : 8);
 
   try {
     let candidateList = [];

@@ -4554,3 +4554,30 @@ button:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .pokedex-led { animation: none; }
 }
+
+/* Pixel (PC box) skeleton: match the small square cells */
+.pc-box-layout .skeleton-card > :not(.card-media) {
+  display: none !important;
+}
+.pc-box-layout .skeleton-card .card-media {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.pc-box-layout .skeleton-card .skeleton-circle {
+  width: 36px;
+  height: 36px;
+}
+.pc-box-layout .skeleton-card::after {
+  content: "";
+  display: block;
+  width: 70%;
+  height: 8px;
+  margin: 4px auto 0;
+  border-radius: 4px;
+  background: #eef2f6;
+}
+.pc-box-layout .skeleton-card {
+  min-height: 0;
+}
