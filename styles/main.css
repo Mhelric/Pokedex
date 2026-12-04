@@ -4560,7 +4560,8 @@ button:focus-visible,
   display: none !important;
 }
 .pc-box-layout .skeleton-card .card-media {
-  height: 48px;
+  height: 58px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4573,13 +4574,17 @@ button:focus-visible,
   content: "";
   display: block;
   width: 70%;
-  height: 8px;
-  margin: 4px auto 0;
+  height: 10px;
+  margin: 5px auto 0;
+  flex-shrink: 0;
   border-radius: 4px;
   background: #eef2f6;
 }
+/* Real content height instead of aspect-ratio: inside the display:contents
+   scroll loader, aspect-ratio cards collapsed their grid rows and overlapped */
 .pc-box-layout .skeleton-card {
   min-height: 0;
+  aspect-ratio: auto;
 }
 
 /* Type SVG icons */
@@ -4857,4 +4862,49 @@ button:focus-visible,
 }
 @media (max-width: 360px) {
   .voice-radio-group { grid-template-columns: 1fr; }
+}
+
+/* Skeletons never skip rendering: with content-visibility:auto their grid rows
+   collapsed and the placeholders stacked on top of each other */
+.skeleton-card {
+  content-visibility: visible;
+  contain: none;
+}
+/* Pixel (PC box) cells are small squares, so size the off-screen hint to match */
+.pc-box-layout .pokemon-card {
+  contain-intrinsic-size: auto 74px auto 90px;
+}
+
+/* Detail modal: shimmer placeholder until an image has fully loaded */
+.img-skeleton {
+  position: relative;
+}
+.img-skeleton::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(70%, 220px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.35s ease-in-out infinite;
+  pointer-events: none;
+}
+[data-theme="classic-dark"] .img-skeleton::before {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+#modal-content img {
+  transition: opacity 0.25s ease;
+}
+#modal-content img.img-pending {
+  opacity: 0;
+}
+.pokemon-grid.pc-box-layout .skeleton-card {
+  aspect-ratio: auto !important;
+  height: auto !important;
+  min-height: 96px !important;
 }

@@ -439,12 +439,21 @@ function nativeSpeak(text, presetKey, { onStart, onEnd } = {}) {
   const preset = NARRATOR_PRESETS[presetKey] || NARRATOR_PRESETS.nova;
   let pitch = preset.pitch;
   if (preset.gender === "male") pitch = Math.min(pitch, 0.75);
+  // Plain ASCII: some Android engines fail the whole utterance on "é" etc.
+  const safeText = text.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^ -~]/g, " ");
   const id = ++nativeSpeechId;
-  NativeTTS.stop().catch(() => {});
   nativeSpeaking = true;
   onStart?.();
-  NativeTTS.speak({ text, lang: "en-US", rate: preset.rate, pitch, volume: 1.0, category: "playback" })
-    .catch(() => {})
+  // speak() already flushes anything playing (QUEUE_FLUSH); no separate stop()
+  const attempt = (tries) =>
+    NativeTTS.speak({ text: safeText, lang: "en-US", rate: preset.rate, pitch, volume: 1.0, category: "playback", queueStrategy: 0 })
+      .catch((err) => {
+        if (id !== nativeSpeechId || tries <= 0) throw err;
+        // Engine may still be binding (or was busy with a cry): retry shortly
+        return new Promise((r) => setTimeout(r, 500)).then(() => attempt(tries - 1));
+      });
+  attempt(2)
+    .catch((err) => console.warn("Narrator failed", err))
     .finally(() => {
       if (id !== nativeSpeechId) return; // a newer line already took over
       nativeSpeaking = false;
@@ -519,7 +528,10 @@ function playPokemonCryAndSpeak(pokemon, explicitDescription = null) {
   // Snapshot the current token to prevent stale calls
   const tokenAtTrigger = modalRequestToken;
 
+  let spoke = false;
   const trySpeak = () => {
+    if (spoke) return;
+    spoke = true;
     // Verify the modal is still open and hasn't changed target
     if (
       tokenAtTrigger === modalRequestToken &&
@@ -534,11 +546,18 @@ function playPokemonCryAndSpeak(pokemon, explicitDescription = null) {
     currentActiveCry = new Audio(pokemon.cry);
     currentActiveCry.volume = 0.6;
 
-    currentActiveCry.onended = () => {
+    const cry = currentActiveCry;
+    cry.onended = () => {
       trySpeak();
     };
+    // Some Android WebViews never fire "ended" for cries: speak anyway
+    const fallback = setTimeout(() => {
+      if (currentActiveCry === cry) trySpeak();
+    }, 4000);
+    cry.addEventListener("ended", () => clearTimeout(fallback), { once: true });
 
-    currentActiveCry.play().catch(() => {
+    cry.play().catch(() => {
+      clearTimeout(fallback);
       trySpeak();
     });
   } else {
@@ -1141,6 +1160,38 @@ function toggleModalShiny() {
     nextIsShiny ? "Shiny form revealed!" : "Standard form restored",
     nextIsShiny ? "sparkles" : null
   );
+}
+
+// ==========================================
+// IMAGE SKELETONS IN THE DETAIL MODAL
+// Every modal image stays hidden behind a shimmer until it has fully loaded,
+// so big artwork fades in whole instead of painting in strips.
+// ==========================================
+function watchModalImage(img) {
+  const holder = img.parentElement;
+  if (!holder) return;
+  const done = () => {
+    img.classList.remove("img-pending");
+    holder.classList.remove("img-skeleton");
+  };
+  if (img.complete && img.naturalWidth) return done();
+  img.classList.add("img-pending");
+  holder.classList.add("img-skeleton");
+  img.addEventListener("load", done, { once: true });
+  img.addEventListener("error", done, { once: true });
+}
+
+if (modalContent) {
+  new MutationObserver((mutations) => {
+    for (const m of mutations) {
+      if (m.type === "attributes" && m.target.tagName === "IMG") watchModalImage(m.target);
+      m.addedNodes?.forEach((node) => {
+        if (node.nodeType !== 1) return;
+        if (node.tagName === "IMG") watchModalImage(node);
+        else node.querySelectorAll?.("img").forEach(watchModalImage);
+      });
+    }
+  }).observe(modalContent, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
 }
 
 async function openPokemonModal(identifier) {
@@ -1952,9 +2003,10 @@ if (modalContent) {
     // 10. Voice Wave Play / Stop
     const voiceBar = e.target.closest("#modal-voice-indicator");
     if (voiceBar && activePokemonForVoice) {
-      if (isNarrating() || (currentActiveCry && !currentActiveCry.paused)) {
+      if (isNarrating()) {
         stopPokedexAudio();
       } else {
+        stopPokedexAudio();
         const text = getPokemonFlavorText(activePokemonForVoice, currentModalGame);
         speakPokemonEntry(activePokemonForVoice, text);
       }
