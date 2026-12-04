@@ -439,8 +439,8 @@ export function parseEvolutionDetails(detailsList) {
       if (d.min_level) parts.push(`Level ${d.min_level}`);
       if (d.min_happiness) parts.push("High Friendship");
       if (d.min_affection) parts.push(`Affection ${d.min_affection}+`);
-      if (d.known_move) parts.push(`Knows ${formatPokemonName(d.known_move.name)}`);
-      if (d.known_move_type) parts.push(`Knows ${formatPokemonName(d.known_move_type.name)}-type move`);
+      if (d.known_move) parts.push(`Knows ${formatItemName(d.known_move.name)}`);
+      if (d.known_move_type) parts.push(`Knows ${formatItemName(d.known_move_type.name)}-type move`);
       if (d.held_item) parts.push(`Hold ${formatItemName(d.held_item.name)}`);
       if (d.time_of_day) parts.push(`(${d.time_of_day})`);
       if (d.location) parts.push(`at ${formatItemName(d.location.name)}`);
@@ -450,7 +450,7 @@ export function parseEvolutionDetails(detailsList) {
       if (d.time_of_day) parts.push(`(${d.time_of_day})`);
     } else if (triggerName === "trade") {
       if (d.trade_species) {
-        parts.push(`Trade for ${formatPokemonName(d.trade_species.name)}`);
+        parts.push(`Trade for ${formatItemName(d.trade_species.name)}`);
       } else if (d.held_item) {
         parts.push(`Trade holding ${formatItemName(d.held_item.name)}`);
       } else {
@@ -459,7 +459,7 @@ export function parseEvolutionDetails(detailsList) {
     } else if (triggerName === "shed") {
       parts.push("Open slot & Poké Ball");
     } else if (triggerName) {
-      parts.push(formatPokemonName(triggerName));
+      parts.push(formatItemName(triggerName));
     }
 
     // Shared modifier conditions applicable across triggers
@@ -467,10 +467,10 @@ export function parseEvolutionDetails(detailsList) {
     else if (d.gender === 2) parts.push("(Male)");
 
     if (d.party_species) {
-      parts.push(`with ${formatPokemonName(d.party_species.name)} in party`);
+      parts.push(`with ${formatItemName(d.party_species.name)} in party`);
     }
     if (d.party_type) {
-      parts.push(`with ${formatPokemonName(d.party_type.name)}-type in party`);
+      parts.push(`with ${formatItemName(d.party_type.name)}-type in party`);
     }
     if (d.relative_physical_stats === 1) {
       parts.push("(Atk > Def)");
@@ -503,17 +503,62 @@ export function parseEvolutionDetails(detailsList) {
 
 // Clearer labels for evolutions whose PokeAPI data is a long list of places
 const SPECIAL_EVO_LABELS = {
+  // PokeAPI mixes regional-form conditions into the base line; regional forms have their own branch
+  raticate: "Level 20",
+  sandslash: "Level 22",
+  ninetales: "Use Fire Stone",
+  persian: "Level 28",
+  marowak: "Level 28",
+  electrode: "Level 30",
+  darmanitan: "Level 35",
+  quilava: "Level 14",
+  decidueye: "Level 34",
+  slowbro: "Level 37",
+  slowking: "Trade holding King's Rock",
+  politoed: "Trade holding King's Rock",
+  perrserker: "Level 28 (Galarian Meowth)",
+  sirfetchd: "Land 3 critical hits in one battle (Galarian Farfetch'd)",
+  runerigus: "Take 49+ damage, then pass under the Dusty Bowl arch (Galarian Yamask)",
+  cursola: "Level 38 (Galarian Corsola)",
+  "mr-rime": "Level 42",
+  obstagoon: "Level 35 at night (Galarian Linoone)",
+  overqwil: "Use Barb Barrage in Strong Style 20 times (Hisuian Qwilfish)",
+  sneasler: "Hold Razor Claw and level up (day, Hisuian Sneasel)",
+  clodsire: "Level 20 (Paldean Wooper)",
+  // special methods
   leafeon: "Level up near a Moss Rock / Use Leaf Stone",
   glaceon: "Level up near an Ice Rock / Use Ice Stone",
   magnezone: "Level up in a magnetic field / Use Thunder Stone",
   probopass: "Level up in a magnetic field / Use Thunder Stone",
   vikavolt: "Level up in a magnetic field / Use Thunder Stone",
   crabominable: "Level up at Mount Lanakila / Use Ice Stone",
-  sylveon: "Affection or High Friendship + knows a Fairy move"
+  sylveon: "Affection or High Friendship + knows a Fairy move",
+  annihilape: "Use Rage Fist 20 times, then level up",
+  wyrdeer: "Use Psyshield Bash in Agile Style 20 times",
+  kingambit: "Defeat 3 Bisharp leading Bisharp, then level up",
+  melmetal: "Feed 400 Meltan Candies (Pokemon GO)",
+  gholdengo: "Collect 999 Gimmighoul Coins, then level up",
+  alcremie: "Spin while holding a Sweet",
+  milotic: "Level up with max Beauty / Trade holding Prism Scale",
+  pawmot: "Walk 1,000 steps in Let's Go, then level up",
+  brambleghast: "Walk 1,000 steps in Let's Go, then level up",
+  rabsca: "Walk 1,000 steps in Let's Go, then level up",
+  ursaluna: "Use Peat Block under a full moon",
+  chansey: "Hold Oval Stone and level up (day)",
+  gliscor: "Hold Razor Fang and level up (night)",
+  weavile: "Hold Razor Claw and level up (night)",
+  polteageist: "Use Cracked Pot (Phony) / Chipped Pot (Antique)",
+  sinistcha: "Use Unremarkable Teacup / Masterpiece Teacup",
+  shedinja: "Empty party slot + spare Poke Ball when Nincada evolves",
+  hitmonlee: "Level 20 (Atk > Def)",
+  hitmonchan: "Level 20 (Atk < Def)",
+  hitmontop: "Level 20 (Atk = Def)"
 };
 
 function getEvolutionItemName(detailsList) {
-  const d = (detailsList || []).find((x) => x.item || x.held_item);
+  const d = (detailsList || []).find(
+    (x) => (x.item || x.held_item) && !/^galarica-/.test((x.item || x.held_item).name)
+  );
   return d ? (d.item || d.held_item).name : "";
 }
 
@@ -695,8 +740,8 @@ export const FORM_BRANCH_REPLACEMENTS = {
     { speciesName: "toxtricity-low-key", displayName: "Toxtricity (Low Key)", id: 10184, requirement: "Level 30 (Lonely, Bold, Modest... nature)" }
   ],
   urshifu: [
-    { speciesName: "urshifu-single-strike", displayName: "Urshifu (Single Strike)", id: 892, requirement: "Scroll of Darkness" },
-    { speciesName: "urshifu-rapid-strike", displayName: "Urshifu (Rapid Strike)", id: 10191, requirement: "Scroll of Waters" }
+    { speciesName: "urshifu-single-strike", displayName: "Urshifu (Single Strike)", id: 892, requirement: "Use Scroll of Darkness", item: "scroll-of-darkness" },
+    { speciesName: "urshifu-rapid-strike", displayName: "Urshifu (Rapid Strike)", id: 10191, requirement: "Use Scroll of Waters", item: "scroll-of-waters" }
   ],
   meowstic: [
     { speciesName: "meowstic-male", displayName: "Meowstic (Male)", id: 678, requirement: "Level 25 (Male)" },
@@ -728,6 +773,7 @@ export const FORM_BRANCH_REPLACEMENTS = {
 // Evolutions PokeAPI attaches to the base-form parent but which actually come
 // from a regional form (they are re-attached under that form via injections).
 const REGIONAL_ONLY_CHILDREN = {
+  phione: ["manaphy"],
   linoone: ["obstagoon"],
   "mr-mime": ["mr-rime"]
 };
@@ -739,6 +785,7 @@ function buildInjectedNode(entry) {
     speciesUrl: String(entry.id),
     customImage: `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${entry.id}.png`,
     evolutionRequirement: entry.requirement,
+    evolutionItem: entry.item || "",
     evolvesTo: (entry.evolvesTo || []).map(buildInjectedNode),
     battleForms: BATTLE_FORMS_REGISTRY[entry.speciesName.toLowerCase()] || []
   };
@@ -763,7 +810,7 @@ export const SIBLING_EVO_INJECTIONS = {
   geodude: [
     {
       speciesName: "graveler-alola", displayName: "Alolan Graveler", id: 10110, requirement: "Level 25 in Alola",
-      evolvesTo: [{ speciesName: "golem-alola", displayName: "Alolan Golem", id: 10111, requirement: "Trade" }]
+      evolvesTo: [{ speciesName: "golem-alola", displayName: "Alolan Golem", id: 10111, requirement: "Trade / Use Linking Cord" }]
     }
   ],
   grimer: [
@@ -779,7 +826,7 @@ export const SIBLING_EVO_INJECTIONS = {
   zigzagoon: [
     {
       speciesName: "linoone-galar", displayName: "Galarian Linoone", id: 10175, requirement: "Level 20 in Galar",
-      evolvesTo: [{ speciesName: "obstagoon", displayName: "Obstagoon", id: 862, requirement: "Level 35 at Night" }]
+      evolvesTo: [{ speciesName: "obstagoon", displayName: "Obstagoon", id: 862, requirement: "Level 35 (night)" }]
     }
   ],
   darumaka: [
@@ -792,10 +839,10 @@ export const SIBLING_EVO_INJECTIONS = {
     { speciesName: "electrode-hisui", displayName: "Hisuian Electrode", id: 10232, requirement: "Use Leaf Stone in Hisui" }
   ],
   pikachu: [
-    { speciesName: "raichu-alola", displayName: "Alolan Raichu", id: 10100, requirement: "Thunder Stone in Alola" }
+    { speciesName: "raichu-alola", displayName: "Alolan Raichu", id: 10100, requirement: "Use Thunder Stone in Alola" }
   ],
   exeggcute: [
-    { speciesName: "exeggutor-alola", displayName: "Alolan Exeggutor", id: 10114, requirement: "Leaf Stone in Alola" }
+    { speciesName: "exeggutor-alola", displayName: "Alolan Exeggutor", id: 10114, requirement: "Use Leaf Stone in Alola" }
   ],
   cubone: [
     { speciesName: "marowak-alola", displayName: "Alolan Marowak", id: 10115, requirement: "Level 28 at Night in Alola" }
@@ -805,7 +852,7 @@ export const SIBLING_EVO_INJECTIONS = {
   ],
   "mime-jr": [
     {
-      speciesName: "mr-mime-galar", displayName: "Galarian Mr. Mime", id: 10168, requirement: "Level up with Mimic in Galar",
+      speciesName: "mr-mime-galar", displayName: "Galarian Mr. Mime", id: 10168, requirement: "Knows Mimic in Galar",
       evolvesTo: [{ speciesName: "mr-rime", displayName: "Mr. Rime", id: 866, requirement: "Level 42" }]
     }
   ],
@@ -819,7 +866,7 @@ export const SIBLING_EVO_INJECTIONS = {
     { speciesName: "decidueye-hisui", displayName: "Hisuian Decidueye", id: 10244, requirement: "Level 36 in Hisui" }
   ],
   petilil: [
-    { speciesName: "lilligant-hisui", displayName: "Hisuian Lilligant", id: 10237, requirement: "Sun Stone in Hisui" }
+    { speciesName: "lilligant-hisui", displayName: "Hisuian Lilligant", id: 10237, requirement: "Use Sun Stone in Hisui" }
   ],
   rufflet: [
     { speciesName: "braviary-hisui", displayName: "Hisuian Braviary", id: 10240, requirement: "Level 54 in Hisui" }
@@ -831,13 +878,13 @@ export const SIBLING_EVO_INJECTIONS = {
     { speciesName: "goodra-hisui", displayName: "Hisuian Goodra", id: 10242, requirement: "Level 50 in Rain (Hisui)" }
   ],
   scyther: [
-    { speciesName: "kleavor", displayName: "Kleavor", id: 900, requirement: "Black Augurite" }
+    { speciesName: "kleavor", displayName: "Kleavor", id: 900, requirement: "Use Black Augurite" }
   ],
   stantler: [
-    { speciesName: "wyrdeer", displayName: "Wyrdeer", id: 899, requirement: "Psyshield Bash Agile 20×" }
+    { speciesName: "wyrdeer", displayName: "Wyrdeer", id: 899, requirement: "Use Psyshield Bash in Agile Style 20 times" }
   ],
   ursaring: [
-    { speciesName: "ursaluna", displayName: "Ursaluna", id: 901, requirement: "Peat Block under Full Moon" }
+    { speciesName: "ursaluna", displayName: "Ursaluna", id: 901, requirement: "Use Peat Block under a full moon" }
   ]
 };
 
@@ -846,12 +893,12 @@ export const SIBLING_EVO_INJECTIONS = {
 // ==========================================
 export const ISOLATED_REGIONAL_TREES = {
   // Alolan forms
-  "rattata-alola": [{ name: "rattata-alola", id: 10091 }, { name: "raticate-alola", id: 10092, req: "Level 20 at Night" }],
-  "raticate-alola": [{ name: "rattata-alola", id: 10091 }, { name: "raticate-alola", id: 10092, req: "Level 20 at Night" }],
-  "sandshrew-alola": [{ name: "sandshrew-alola", id: 10101 }, { name: "sandslash-alola", id: 10102, req: "Ice Stone" }],
-  "sandslash-alola": [{ name: "sandshrew-alola", id: 10101 }, { name: "sandslash-alola", id: 10102, req: "Ice Stone" }],
-  "vulpix-alola": [{ name: "vulpix-alola", id: 10103 }, { name: "ninetales-alola", id: 10104, req: "Ice Stone" }],
-  "ninetales-alola": [{ name: "vulpix-alola", id: 10103 }, { name: "ninetales-alola", id: 10104, req: "Ice Stone" }],
+  "rattata-alola": [{ name: "rattata-alola", id: 10091 }, { name: "raticate-alola", id: 10092, req: "Level 20 (night)" }],
+  "raticate-alola": [{ name: "rattata-alola", id: 10091 }, { name: "raticate-alola", id: 10092, req: "Level 20 (night)" }],
+  "sandshrew-alola": [{ name: "sandshrew-alola", id: 10101 }, { name: "sandslash-alola", id: 10102, req: "Use Ice Stone" }],
+  "sandslash-alola": [{ name: "sandshrew-alola", id: 10101 }, { name: "sandslash-alola", id: 10102, req: "Use Ice Stone" }],
+  "vulpix-alola": [{ name: "vulpix-alola", id: 10103 }, { name: "ninetales-alola", id: 10104, req: "Use Ice Stone" }],
+  "ninetales-alola": [{ name: "vulpix-alola", id: 10103 }, { name: "ninetales-alola", id: 10104, req: "Use Ice Stone" }],
   "diglett-alola": [{ name: "diglett-alola", id: 10105 }, { name: "dugtrio-alola", id: 10106, req: "Level 26" }],
   "dugtrio-alola": [{ name: "diglett-alola", id: 10105 }, { name: "dugtrio-alola", id: 10106, req: "Level 26" }],
   "meowth-alola": [{ name: "meowth-alola", id: 10107 }, { name: "persian-alola", id: 10108, req: "High Friendship" }],
@@ -867,32 +914,32 @@ export const ISOLATED_REGIONAL_TREES = {
   "perrserker": [{ name: "meowth-galar", id: 10161 }, { name: "perrserker", id: 863, req: "Level 28" }],
   "ponyta-galar": [{ name: "ponyta-galar", id: 10162 }, { name: "rapidash-galar", id: 10163, req: "Level 40" }],
   "rapidash-galar": [{ name: "ponyta-galar", id: 10162 }, { name: "rapidash-galar", id: 10163, req: "Level 40" }],
-  "farfetchd-galar": [{ name: "farfetchd-galar", id: 10166 }, { name: "sirfetchd", id: 865, req: "3 Crits in 1 Battle" }],
-  "sirfetchd": [{ name: "farfetchd-galar", id: 10166 }, { name: "sirfetchd", id: 865, req: "3 Crits in 1 Battle" }],
+  "farfetchd-galar": [{ name: "farfetchd-galar", id: 10166 }, { name: "sirfetchd", id: 865, req: "Land 3 critical hits in one battle" }],
+  "sirfetchd": [{ name: "farfetchd-galar", id: 10166 }, { name: "sirfetchd", id: 865, req: "Land 3 critical hits in one battle" }],
   "corsola-galar": [{ name: "corsola-galar", id: 10173 }, { name: "cursola", id: 864, req: "Level 38" }],
   "cursola": [{ name: "corsola-galar", id: 10173 }, { name: "cursola", id: 864, req: "Level 38" }],
-  "zigzagoon-galar": [{ name: "zigzagoon-galar", id: 10174 }, { name: "linoone-galar", id: 10175, req: "Level 20" }, { name: "obstagoon", id: 862, req: "Level 35 at Night" }],
-  "linoone-galar": [{ name: "zigzagoon-galar", id: 10174 }, { name: "linoone-galar", id: 10175, req: "Level 20" }, { name: "obstagoon", id: 862, req: "Level 35 at Night" }],
-  "obstagoon": [{ name: "zigzagoon-galar", id: 10174 }, { name: "linoone-galar", id: 10175, req: "Level 20" }, { name: "obstagoon", id: 862, req: "Level 35 at Night" }],
-  "darumaka-galar": [{ name: "darumaka-galar", id: 10176 }, { name: "darmanitan-galar", id: 10177, req: "Ice Stone" }],
-  "darmanitan-galar": [{ name: "darumaka-galar", id: 10176 }, { name: "darmanitan-galar", id: 10177, req: "Ice Stone" }],
-  "yamask-galar": [{ name: "yamask-galar", id: 10179 }, { name: "runerigus", id: 867, req: "Take 49+ dmg & visit Stone Arch" }],
-  "runerigus": [{ name: "yamask-galar", id: 10179 }, { name: "runerigus", id: 867, req: "Take 49+ dmg & visit Stone Arch" }],
-  "mr-rime": [{ name: "mime-jr", id: 439 }, { name: "mr-mime-galar", id: 10168, req: "Level up with Mimic" }, { name: "mr-rime", id: 866, req: "Level 42" }],
+  "zigzagoon-galar": [{ name: "zigzagoon-galar", id: 10174 }, { name: "linoone-galar", id: 10175, req: "Level 20" }, { name: "obstagoon", id: 862, req: "Level 35 (night)" }],
+  "linoone-galar": [{ name: "zigzagoon-galar", id: 10174 }, { name: "linoone-galar", id: 10175, req: "Level 20" }, { name: "obstagoon", id: 862, req: "Level 35 (night)" }],
+  "obstagoon": [{ name: "zigzagoon-galar", id: 10174 }, { name: "linoone-galar", id: 10175, req: "Level 20" }, { name: "obstagoon", id: 862, req: "Level 35 (night)" }],
+  "darumaka-galar": [{ name: "darumaka-galar", id: 10176 }, { name: "darmanitan-galar", id: 10177, req: "Use Ice Stone" }],
+  "darmanitan-galar": [{ name: "darumaka-galar", id: 10176 }, { name: "darmanitan-galar", id: 10177, req: "Use Ice Stone" }],
+  "yamask-galar": [{ name: "yamask-galar", id: 10179 }, { name: "runerigus", id: 867, req: "Take 49+ damage, then pass under the Dusty Bowl arch" }],
+  "runerigus": [{ name: "yamask-galar", id: 10179 }, { name: "runerigus", id: 867, req: "Take 49+ damage, then pass under the Dusty Bowl arch" }],
+  "mr-rime": [{ name: "mime-jr", id: 439 }, { name: "mr-mime-galar", id: 10168, req: "Knows Mimic" }, { name: "mr-rime", id: 866, req: "Level 42" }],
 
   // Paldean forms
   "wooper-paldea": [{ name: "wooper-paldea", id: 10253 }, { name: "clodsire", id: 980, req: "Level 20" }],
   "clodsire": [{ name: "wooper-paldea", id: 10253 }, { name: "clodsire", id: 980, req: "Level 20" }],
 
   // Hisuian forms
-  "growlithe-hisui": [{ name: "growlithe-hisui", id: 10229 }, { name: "arcanine-hisui", id: 10230, req: "Fire Stone" }],
-  "arcanine-hisui": [{ name: "growlithe-hisui", id: 10229 }, { name: "arcanine-hisui", id: 10230, req: "Fire Stone" }],
-  "voltorb-hisui": [{ name: "voltorb-hisui", id: 10231 }, { name: "electrode-hisui", id: 10232, req: "Leaf Stone" }],
-  "electrode-hisui": [{ name: "voltorb-hisui", id: 10231 }, { name: "electrode-hisui", id: 10232, req: "Leaf Stone" }],
-  "qwilfish-hisui": [{ name: "qwilfish-hisui", id: 10234 }, { name: "overqwil", id: 904, req: "Barb Barrage Strong 20×" }],
-  "overqwil": [{ name: "qwilfish-hisui", id: 10234 }, { name: "overqwil", id: 904, req: "Barb Barrage Strong 20×" }],
-  "sneasel-hisui": [{ name: "sneasel-hisui", id: 10235 }, { name: "sneasler", id: 903, req: "Razor Claw (Day)" }],
-  "sneasler": [{ name: "sneasel-hisui", id: 10235 }, { name: "sneasler", id: 903, req: "Razor Claw (Day)" }],
+  "growlithe-hisui": [{ name: "growlithe-hisui", id: 10229 }, { name: "arcanine-hisui", id: 10230, req: "Use Fire Stone" }],
+  "arcanine-hisui": [{ name: "growlithe-hisui", id: 10229 }, { name: "arcanine-hisui", id: 10230, req: "Use Fire Stone" }],
+  "voltorb-hisui": [{ name: "voltorb-hisui", id: 10231 }, { name: "electrode-hisui", id: 10232, req: "Use Leaf Stone" }],
+  "electrode-hisui": [{ name: "voltorb-hisui", id: 10231 }, { name: "electrode-hisui", id: 10232, req: "Use Leaf Stone" }],
+  "qwilfish-hisui": [{ name: "qwilfish-hisui", id: 10234 }, { name: "overqwil", id: 904, req: "Use Barb Barrage in Strong Style 20 times" }],
+  "overqwil": [{ name: "qwilfish-hisui", id: 10234 }, { name: "overqwil", id: 904, req: "Use Barb Barrage in Strong Style 20 times" }],
+  "sneasel-hisui": [{ name: "sneasel-hisui", id: 10235 }, { name: "sneasler", id: 903, req: "Hold Razor Claw and level up (day)" }],
+  "sneasler": [{ name: "sneasel-hisui", id: 10235 }, { name: "sneasler", id: 903, req: "Hold Razor Claw and level up (day)" }],
   "zorua-hisui": [{ name: "zorua-hisui", id: 10238 }, { name: "zoroark-hisui", id: 10239, req: "Level 30" }],
   "zoroark-hisui": [{ name: "zorua-hisui", id: 10238 }, { name: "zoroark-hisui", id: 10239, req: "Level 30" }],
   "sliggoo-hisui": [{ name: "goomy", id: 704 }, { name: "sliggoo-hisui", id: 10241, req: "Level 40 in Hisui" }, { name: "goodra-hisui", id: 10242, req: "Level 50 in Rain" }],
