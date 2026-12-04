@@ -421,12 +421,17 @@ export function calculateStatBounds(statName, base) {
   return { min, max };
 }
 
+const formatItemName = (slug) =>
+  String(slug).split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
 export function parseEvolutionDetails(detailsList) {
   if (!detailsList || detailsList.length === 0) return "";
 
   const uniqueConditions = new Set();
 
-  detailsList.forEach((d) => {
+  // Galarica items only evolve the Galarian line, which is shown as its own branch
+  const relevant = detailsList.filter((d) => !/^galarica-/.test(d.item?.name || ""));
+  (relevant.length ? relevant : detailsList).forEach((d) => {
     const parts = [];
     const triggerName = d.trigger?.name || "";
 
@@ -436,18 +441,18 @@ export function parseEvolutionDetails(detailsList) {
       if (d.min_affection) parts.push(`Affection ${d.min_affection}+`);
       if (d.known_move) parts.push(`Knows ${formatPokemonName(d.known_move.name)}`);
       if (d.known_move_type) parts.push(`Knows ${formatPokemonName(d.known_move_type.name)}-type move`);
-      if (d.held_item) parts.push(`Hold ${formatPokemonName(d.held_item.name)}`);
+      if (d.held_item) parts.push(`Hold ${formatItemName(d.held_item.name)}`);
       if (d.time_of_day) parts.push(`(${d.time_of_day})`);
       if (d.location) parts.push(`at ${formatPokemonName(d.location.name)}`);
       if (parts.length === 0) parts.push("Level up");
     } else if (triggerName === "use-item") {
-      parts.push(d.item ? `Use ${formatPokemonName(d.item.name)}` : "Use item");
+      parts.push(d.item ? `Use ${formatItemName(d.item.name)}` : "Use item");
       if (d.time_of_day) parts.push(`(${d.time_of_day})`);
     } else if (triggerName === "trade") {
       if (d.trade_species) {
         parts.push(`Trade for ${formatPokemonName(d.trade_species.name)}`);
       } else if (d.held_item) {
-        parts.push(`Trade holding ${formatPokemonName(d.held_item.name)}`);
+        parts.push(`Trade holding ${formatItemName(d.held_item.name)}`);
       } else {
         parts.push("Trade");
       }
@@ -655,7 +660,117 @@ export const BATTLE_FORMS_REGISTRY = {
 // REGIONAL PRE-EVO SIBLING INJECTIONS
 // Parallel branches added to pre-evos without overwriting regular evos
 // ==========================================
+/**
+ * Species whose evolved form splits into several forms (varieties) that PokeAPI
+ * lists as a single species. Each entry replaces that one child with branches.
+ */
+export const FORM_BRANCH_REPLACEMENTS = {
+  lycanroc: [
+    { speciesName: "lycanroc-midday", displayName: "Lycanroc (Midday)", id: 745, requirement: "Level 25 (day)" },
+    { speciesName: "lycanroc-midnight", displayName: "Lycanroc (Midnight)", id: 10126, requirement: "Level 25 (night)" },
+    { speciesName: "lycanroc-dusk", displayName: "Lycanroc (Dusk)", id: 10152, requirement: "Level 25 at dusk (Own Tempo)" }
+  ],
+  toxtricity: [
+    { speciesName: "toxtricity-amped", displayName: "Toxtricity (Amped)", id: 849, requirement: "Level 30 (Hardy, Brave, Adamant... nature)" },
+    { speciesName: "toxtricity-low-key", displayName: "Toxtricity (Low Key)", id: 10184, requirement: "Level 30 (Lonely, Bold, Modest... nature)" }
+  ],
+  urshifu: [
+    { speciesName: "urshifu-single-strike", displayName: "Urshifu (Single Strike)", id: 892, requirement: "Scroll of Darkness" },
+    { speciesName: "urshifu-rapid-strike", displayName: "Urshifu (Rapid Strike)", id: 10191, requirement: "Scroll of Waters" }
+  ],
+  meowstic: [
+    { speciesName: "meowstic-male", displayName: "Meowstic (Male)", id: 678, requirement: "Level 25 (Male)" },
+    { speciesName: "meowstic-female", displayName: "Meowstic (Female)", id: 10025, requirement: "Level 25 (Female)" }
+  ],
+  wormadam: [
+    { speciesName: "wormadam-plant", displayName: "Wormadam (Plant)", id: 413, requirement: "Level 20 (Female) Plant Cloak" },
+    { speciesName: "wormadam-sandy", displayName: "Wormadam (Sandy)", id: 10004, requirement: "Level 20 (Female) Sandy Cloak" },
+    { speciesName: "wormadam-trash", displayName: "Wormadam (Trash)", id: 10005, requirement: "Level 20 (Female) Trash Cloak" }
+  ],
+  basculegion: [
+    { speciesName: "basculegion-male", displayName: "Basculegion (Male)", id: 902, requirement: "Lose 294+ recoil HP (Male)" },
+    { speciesName: "basculegion-female", displayName: "Basculegion (Female)", id: 10248, requirement: "Lose 294+ recoil HP (Female)" }
+  ],
+  maushold: [
+    { speciesName: "maushold-family-of-four", displayName: "Maushold (Family of Four)", id: 925, requirement: "Level 25 (common)" },
+    { speciesName: "maushold-family-of-three", displayName: "Maushold (Family of Three)", id: 10257, requirement: "Level 25 (rare)" }
+  ],
+  dudunsparce: [
+    { speciesName: "dudunsparce-two-segment", displayName: "Dudunsparce (Two-Segment)", id: 982, requirement: "Knows Hyper Drill (common)" },
+    { speciesName: "dudunsparce-three-segment", displayName: "Dudunsparce (Three-Segment)", id: 10255, requirement: "Knows Hyper Drill (rare)" }
+  ],
+  oinkologne: [
+    { speciesName: "oinkologne-male", displayName: "Oinkologne (Male)", id: 916, requirement: "Level 18 (Male)" },
+    { speciesName: "oinkologne-female", displayName: "Oinkologne (Female)", id: 10254, requirement: "Level 18 (Female)" }
+  ]
+};
+
+// Evolutions PokeAPI attaches to the base-form parent but which actually come
+// from a regional form (they are re-attached under that form via injections).
+const REGIONAL_ONLY_CHILDREN = {
+  linoone: ["obstagoon"],
+  "mr-mime": ["mr-rime"]
+};
+
+function buildInjectedNode(entry) {
+  return {
+    speciesName: entry.speciesName,
+    displayName: entry.displayName,
+    speciesUrl: String(entry.id),
+    customImage: `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${entry.id}.png`,
+    evolutionRequirement: entry.requirement,
+    evolvesTo: (entry.evolvesTo || []).map(buildInjectedNode),
+    battleForms: BATTLE_FORMS_REGISTRY[entry.speciesName.toLowerCase()] || []
+  };
+}
+
 export const SIBLING_EVO_INJECTIONS = {
+  rattata: [
+    { speciesName: "raticate-alola", displayName: "Alolan Raticate", id: 10092, requirement: "Level 20 at Night in Alola" }
+  ],
+  sandshrew: [
+    { speciesName: "sandslash-alola", displayName: "Alolan Sandslash", id: 10102, requirement: "Use Ice Stone in Alola" }
+  ],
+  vulpix: [
+    { speciesName: "ninetales-alola", displayName: "Alolan Ninetales", id: 10104, requirement: "Use Ice Stone in Alola" }
+  ],
+  diglett: [
+    { speciesName: "dugtrio-alola", displayName: "Alolan Dugtrio", id: 10106, requirement: "Level 26 in Alola" }
+  ],
+  meowth: [
+    { speciesName: "persian-alola", displayName: "Alolan Persian", id: 10108, requirement: "High Friendship in Alola" }
+  ],
+  geodude: [
+    {
+      speciesName: "graveler-alola", displayName: "Alolan Graveler", id: 10110, requirement: "Level 25 in Alola",
+      evolvesTo: [{ speciesName: "golem-alola", displayName: "Alolan Golem", id: 10111, requirement: "Trade" }]
+    }
+  ],
+  grimer: [
+    { speciesName: "muk-alola", displayName: "Alolan Muk", id: 10113, requirement: "Level 38 in Alola" }
+  ],
+  ponyta: [
+    { speciesName: "rapidash-galar", displayName: "Galarian Rapidash", id: 10163, requirement: "Level 40 in Galar" }
+  ],
+  slowpoke: [
+    { speciesName: "slowbro-galar", displayName: "Galarian Slowbro", id: 10165, requirement: "Use Galarica Cuff in Galar" },
+    { speciesName: "slowking-galar", displayName: "Galarian Slowking", id: 10172, requirement: "Use Galarica Wreath in Galar" }
+  ],
+  zigzagoon: [
+    {
+      speciesName: "linoone-galar", displayName: "Galarian Linoone", id: 10175, requirement: "Level 20 in Galar",
+      evolvesTo: [{ speciesName: "obstagoon", displayName: "Obstagoon", id: 862, requirement: "Level 35 at Night" }]
+    }
+  ],
+  darumaka: [
+    { speciesName: "darmanitan-galar-standard", displayName: "Galarian Darmanitan", id: 10177, requirement: "Use Ice Stone in Galar" }
+  ],
+  growlithe: [
+    { speciesName: "arcanine-hisui", displayName: "Hisuian Arcanine", id: 10230, requirement: "Use Fire Stone in Hisui" }
+  ],
+  voltorb: [
+    { speciesName: "electrode-hisui", displayName: "Hisuian Electrode", id: 10232, requirement: "Use Leaf Stone in Hisui" }
+  ],
   pikachu: [
     { speciesName: "raichu-alola", displayName: "Alolan Raichu", id: 10100, requirement: "Thunder Stone in Alola" }
   ],
@@ -669,7 +784,10 @@ export const SIBLING_EVO_INJECTIONS = {
     { speciesName: "weezing-galar", displayName: "Galarian Weezing", id: 10167, requirement: "Level 35 in Galar" }
   ],
   "mime-jr": [
-    { speciesName: "mr-mime-galar", displayName: "Galarian Mr. Mime", id: 10168, requirement: "Level up with Mimic in Galar" }
+    {
+      speciesName: "mr-mime-galar", displayName: "Galarian Mr. Mime", id: 10168, requirement: "Level up with Mimic in Galar",
+      evolvesTo: [{ speciesName: "mr-rime", displayName: "Mr. Rime", id: 866, requirement: "Level 42" }]
+    }
   ],
   quilava: [
     { speciesName: "typhlosion-hisui", displayName: "Hisuian Typhlosion", id: 10233, requirement: "Level 36 in Hisui" }
@@ -798,6 +916,18 @@ export function buildCompleteEvolutionTree(rawName, baseParsedChain) {
     // Attach battle forms (Megas, Primals, Ash-Greninja)
     node.battleForms = BATTLE_FORMS_REGISTRY[cleanKey] || [];
 
+    // Split single-species children into their form branches (e.g. Lycanroc)
+    node.evolvesTo = node.evolvesTo.flatMap((child) => {
+      const forms = FORM_BRANCH_REPLACEMENTS[child.speciesName.toLowerCase()];
+      return forms ? forms.map(buildInjectedNode) : [child];
+    });
+
+    // Drop evolutions that only come from a regional form of this species
+    const regionalOnly = REGIONAL_ONLY_CHILDREN[cleanKey];
+    if (regionalOnly) {
+      node.evolvesTo = node.evolvesTo.filter((c) => !regionalOnly.includes(c.speciesName.toLowerCase()));
+    }
+
     // Inject regional parallel branches as siblings
     const extraSiblings = SIBLING_EVO_INJECTIONS[cleanKey] || [];
     if (extraSiblings.length > 0) {
@@ -806,15 +936,7 @@ export function buildCompleteEvolutionTree(rawName, baseParsedChain) {
           (c) => c.speciesName.toLowerCase() === sibling.speciesName.toLowerCase()
         );
         if (!alreadyExists) {
-          node.evolvesTo.push({
-            speciesName: sibling.speciesName,
-            displayName: sibling.displayName,
-            speciesUrl: String(sibling.id),
-            customImage: `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${sibling.id}.png`,
-            evolutionRequirement: sibling.requirement,
-            evolvesTo: [],
-            battleForms: BATTLE_FORMS_REGISTRY[sibling.speciesName.toLowerCase()] || []
-          });
+          node.evolvesTo.push(buildInjectedNode(sibling));
         }
       });
     }
