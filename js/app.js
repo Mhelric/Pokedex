@@ -368,9 +368,7 @@ function stopPokedexAudio() {
     currentActiveCry.currentTime = 0;
     currentActiveCry = null;
   }
-  if ("speechSynthesis" in window) {
-    window.speechSynthesis.cancel();
-  }
+  stopNarration();
   updateVoiceWaveUI(false);
 }
 
@@ -431,10 +429,50 @@ function applyNarratorVoice(utterance, presetKey) {
   utterance.rate = preset.rate;
 }
 
+// Android WebView has no speechSynthesis, so the APK speaks through the
+// native text-to-speech plugin instead (same presets, pitch/rate only).
+const NativeTTS = window.Capacitor?.isNativePlatform?.() ? window.Capacitor.registerPlugin?.("TextToSpeech") : null;
+let nativeSpeaking = false;
+let nativeSpeechId = 0;
+
+function nativeSpeak(text, presetKey, { onStart, onEnd } = {}) {
+  const preset = NARRATOR_PRESETS[presetKey] || NARRATOR_PRESETS.nova;
+  let pitch = preset.pitch;
+  if (preset.gender === "male") pitch = Math.min(pitch, 0.75);
+  const id = ++nativeSpeechId;
+  NativeTTS.stop().catch(() => {});
+  nativeSpeaking = true;
+  onStart?.();
+  NativeTTS.speak({ text, lang: "en-US", rate: preset.rate, pitch, volume: 1.0, category: "playback" })
+    .catch(() => {})
+    .finally(() => {
+      if (id !== nativeSpeechId) return; // a newer line already took over
+      nativeSpeaking = false;
+      onEnd?.();
+    });
+}
+
+function stopNarration() {
+  if (NativeTTS) {
+    nativeSpeechId++;
+    nativeSpeaking = false;
+    NativeTTS.stop().catch(() => {});
+  }
+  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+function isNarrating() {
+  return nativeSpeaking || Boolean(window.speechSynthesis?.speaking);
+}
+
 function previewNarratorVoice(presetKey) {
+  const names = { nova: "Nova", aria: "Aria", dex: "Dex", rex: "Rex" };
+  if (NativeTTS) {
+    nativeSpeak(`Hi, I'm ${names[presetKey] || "your narrator"}. Pikachu. The Mouse Pokémon. Electric type.`, presetKey);
+    return;
+  }
   if (!("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
-  const names = { nova: "Nova", aria: "Aria", dex: "Dex", rex: "Rex" };
   const u = new SpeechSynthesisUtterance(`Hi, I'm ${names[presetKey] || "your narrator"}. Pikachu. The Mouse Pokémon. Electric type.`);
   applyNarratorVoice(u, presetKey);
   window.speechSynthesis.speak(u);
@@ -443,9 +481,9 @@ function previewNarratorVoice(presetKey) {
 function speakPokemonEntry(pokemon, explicitDescription = null) {
   // Guard: Never speak if the detail modal is closed
   if (!modalOverlay || modalOverlay.classList.contains("hidden")) return;
-  if (!("speechSynthesis" in window)) return;
+  if (!NativeTTS && !("speechSynthesis" in window)) return;
 
-  window.speechSynthesis.cancel();
+  stopNarration();
 
   const descriptionToRead = explicitDescription || getPokemonFlavorText(pokemon, currentModalGame);
   const cleanDescription = (descriptionToRead || "")
@@ -455,6 +493,14 @@ function speakPokemonEntry(pokemon, explicitDescription = null) {
 
   const typesText = pokemon.types.join(" and ");
   const textToRead = `${pokemon.name}. ${pokemon.genus}. ${typesText} type. ${cleanDescription}`;
+
+  if (NativeTTS) {
+    nativeSpeak(textToRead, narratorVoice, {
+      onStart: () => updateVoiceWaveUI(true),
+      onEnd: () => updateVoiceWaveUI(false),
+    });
+    return;
+  }
 
   const utterance = new SpeechSynthesisUtterance(textToRead);
   applyNarratorVoice(utterance, narratorVoice);
@@ -1906,7 +1952,7 @@ if (modalContent) {
     // 10. Voice Wave Play / Stop
     const voiceBar = e.target.closest("#modal-voice-indicator");
     if (voiceBar && activePokemonForVoice) {
-      if (window.speechSynthesis.speaking || (currentActiveCry && !currentActiveCry.paused)) {
+      if (isNarrating() || (currentActiveCry && !currentActiveCry.paused)) {
         stopPokedexAudio();
       } else {
         const text = getPokemonFlavorText(activePokemonForVoice, currentModalGame);
