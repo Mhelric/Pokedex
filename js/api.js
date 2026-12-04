@@ -95,9 +95,11 @@ export async function getJSON(url, signal = null) {
 
   let promise = inFlightRequests.get(url);
   if (!promise) {
-    promise = fetchJsonWithRetry(url, 3).catch((err) => {
+    // Only de-duplicates requests that are still running. Finished responses
+    // used to stay in this map forever, keeping every raw PokeAPI JSON (each
+    // Pokémon is hundreds of KB with its full move list) alive in memory.
+    promise = fetchJsonWithRetry(url, 3).finally(() => {
       inFlightRequests.delete(url);
-      throw err;
     });
     inFlightRequests.set(url, promise);
   }

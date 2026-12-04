@@ -4922,3 +4922,16 @@ button:focus-visible,
 .pokedex-led {
   animation: none;
 }
+
+/* PERFORMANCE: backdrop blur on elements floating over scrolling content
+   forces the GPU to re-blur the area under them on every scroll frame. */
+.back-to-top-btn,
+.modal-bottom-action-bar,
+[data-theme="classic-dark"] .bottom-nav-inner {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.back-to-top-btn { background-color: rgba(255, 255, 255, 0.97); }
+.modal-bottom-action-bar { background-color: rgba(255, 255, 255, 0.98); }
+[data-theme="classic-dark"] .back-to-top-btn,
+[data-theme="classic-dark"] .modal-bottom-action-bar { background-color: rgba(15, 23, 42, 0.97); }
