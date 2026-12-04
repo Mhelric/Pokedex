@@ -37,6 +37,7 @@ import {
 } from "./ui.js";
 import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
+import { initQuizHub, openQuizHub } from "./dexrush.js";
 import { escapeHtml } from "./utils.js";
 import { initNativeApkFeatures } from "./native-apk.js";
 import {
@@ -1977,13 +1978,17 @@ if (navScanBtn) {
   });
 }
 
+function openWhosThatGame() {
+  abortBackgroundOperations();
+  if (nextPokemonBtn) nextPokemonBtn.style.display = "none";
+  startNewRound(gameImg, gameOptions, gameFeedback, streakCount, highscoreCount);
+  gameModal.classList.remove("hidden");
+}
+
+initQuizHub({ onWhosThat: openWhosThatGame });
+
 if (navGameBtn) {
-  navGameBtn.addEventListener("click", () => {
-    abortBackgroundOperations();
-    if (nextPokemonBtn) nextPokemonBtn.style.display = "none";
-    startNewRound(gameImg, gameOptions, gameFeedback, streakCount, highscoreCount);
-    gameModal.classList.remove("hidden");
-  });
+  navGameBtn.addEventListener("click", () => openQuizHub());
 }
 
 // --- Team Modal Listeners ---
