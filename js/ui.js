@@ -13,7 +13,7 @@ import {
 import { getTeam, getTeamIds } from "./team.js";
 import { isPokemonCaught, isPokemonFavorite } from "./storage.js";
 import { escapeHtml } from "./utils.js";
-import { svgIcon } from "./icons.js";
+import { svgIcon, typeIcon, typeBadge, evolutionItemImg } from "./icons.js";
 
 export const GAME_VERSIONS = [
   {
@@ -100,7 +100,7 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
   const primaryType = pokemon.types[0] || "normal";
 
   const typeBadges = pokemon.types
-    .map((type) => `<span class="type-badge type-${type}">${type}</span>`)
+    .map((type) => typeBadge(type))
     .join("");
 
   // Determine correct image URL across the 3 modes ("artwork", "animated", "pixel")
@@ -251,7 +251,7 @@ export function renderFavoritesGrid(pokemonList, containerElement) {
   containerElement.innerHTML = pokemonList
     .map((p) => {
       const typeBadges = (p.types || [])
-        .map((t) => `<span class="type-badge type-${t}">${t}</span>`)
+        .map((t) => typeBadge(t))
         .join("");
       const officialArt = fixSpriteUrl(p.officialArtwork || p.image);
       const favFallbacks = buildSpriteFallbacks(p, "artwork", p.rawName);
@@ -303,7 +303,7 @@ function renderBattleFormsRow(battleForms, currentRawName) {
       return `
         <div class="battle-fork-item">
           <div class="battle-connector">
-            <span class="battle-trigger-pill">${form.trigger}</span>
+            <span class="battle-trigger-pill">${evolutionItemImg("", form.trigger)}<span>${form.trigger}</span></span>
             <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
           </div>
           <div class="evo-node battle-form-card ${isCurrent ? "active" : ""}" data-species="${form.name}" title="${form.displayName}">
@@ -428,7 +428,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
       return `
         <div class="evo-branch-col">
           <div class="evo-connector-badge">
-            <span class="battle-trigger-pill">${form.trigger}</span>
+            <span class="battle-trigger-pill">${evolutionItemImg("", form.trigger)}<span>${form.trigger}</span></span>
             <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
           </div>
           <div class="evo-node battle-form-card ${isFormCurrent ? "active" : ""}" data-species="${form.name}">
@@ -445,7 +445,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
     const regularBranchesHtml = evolvesTo.map((child) => `
       <div class="evo-branch-col">
         <div class="evo-connector-badge">
-          <span class="evo-trigger-pill">${child.evolutionRequirement || "Level up"}</span>
+          <span class="evo-trigger-pill">${evolutionItemImg(child.evolutionRequirement, child.evolutionItem)}<span>${child.evolutionRequirement || "Level up"}</span></span>
           <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
         </div>
         ${buildEvolutionTreeHtml(child, currentRawName)}
@@ -470,7 +470,7 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
   const standardBranchesHtml = evolvesTo.map((child) => `
     <div class="evo-branch-col">
       <div class="evo-connector-badge">
-        <span class="evo-trigger-pill">${child.evolutionRequirement || "Level up"}</span>
+        <span class="evo-trigger-pill">${evolutionItemImg(child.evolutionRequirement, child.evolutionItem)}<span>${child.evolutionRequirement || "Level up"}</span></span>
         <span class="evo-arrow-char">${svgIcon("arrowRight", "evo-arrow-svg")}</span>
       </div>
       ${buildEvolutionTreeHtml(child, currentRawName)}
@@ -576,7 +576,7 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
   const formattedId = `#${String(pokemon.id).padStart(3, "0")}`;
   const primaryType = pokemon.types[0] || "normal";
   const typeBadges = pokemon.types
-    .map((type) => `<span class="type-badge type-${type}">${type}</span>`)
+    .map((type) => typeBadge(type))
     .join("");
 
   const currentFlavorText = getPokemonFlavorText(pokemon, selectedGame);
@@ -587,7 +587,7 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
   const weaknessBadgesHtml = weaknesses.length > 0
     ? weaknesses.map((w) => `
         <div class="matchup-pill weak">
-          <span class="type-dot type-${w.type}"></span>
+          <span class="type-dot type-${w.type}">${typeIcon(w.type)}</span>
           <span class="pill-name">${w.type}</span>
           <span class="pill-multiplier">${formatMultiplier(w.multiplier)}</span>
         </div>
@@ -597,7 +597,7 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
   const resistanceBadgesHtml = resistances.length > 0
     ? resistances.map((r) => `
         <div class="matchup-pill resist">
-          <span class="type-dot type-${r.type}"></span>
+          <span class="type-dot type-${r.type}">${typeIcon(r.type)}</span>
           <span class="pill-name">${r.type}</span>
           <span class="pill-multiplier">${formatMultiplier(r.multiplier)}</span>
         </div>
@@ -975,7 +975,7 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
 
   const formatPill = (type, count, isWeak) => `
     <div class="synergy-pill ${isWeak ? 'weakness-pill' : 'resistance-pill'}">
-      <span class="type-dot type-${type}"></span>
+      <span class="type-dot type-${type}">${typeIcon(type)}</span>
       <span class="pill-name">${type}</span>
       <span class="pill-count">${count}×</span>
     </div>

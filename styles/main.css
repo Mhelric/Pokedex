@@ -4581,3 +4581,68 @@ button:focus-visible,
 .pc-box-layout .skeleton-card {
   min-height: 0;
 }
+
+/* Type SVG icons */
+.type-badge {
+  gap: 4px;
+}
+.type-badge .type-icon {
+  width: 0.95em;
+  height: 0.95em;
+  flex-shrink: 0;
+}
+.type-dot {
+  width: 16px !important;
+  height: 16px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+.type-dot .type-icon {
+  width: 10px;
+  height: 10px;
+}
+.dropdown-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dropdown-type-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+/* Evolution item sprites (PokeAPI) */
+.evo-trigger-pill,
+.battle-trigger-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.evo-item-sprite {
+  width: 24px;
+  height: 24px;
+  margin: -4px 0 -4px -2px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+.type-tint-fire { color: #ff4422; }
+.type-tint-water { color: #3399ff; }
+.type-tint-grass { color: #77cc55; }
+.type-tint-fighting { color: #bb5544; }
+.type-tint-poison { color: #aa5599; }
+.type-tint-flying { color: #8899ff; }
+.type-tint-psychic { color: #ff5599; }
+.type-tint-rock { color: #bbaa66; }
+.type-tint-ghost { color: #6666bb; }
+.type-tint-dragon { color: #7766ee; }
+.type-tint-dark { color: #775544; }
+.type-tint-normal { color: #aaaa99; }
+.type-tint-electric { color: #e0a800; }
+.type-tint-ice { color: #66ccff; }
+.type-tint-ground { color: #ddbb55; }
+.type-tint-bug { color: #aabb22; }
+.type-tint-steel { color: #8a8aa0; }
+.type-tint-fairy { color: #ee99ee; }

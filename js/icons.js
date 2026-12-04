@@ -48,3 +48,71 @@ export const POKEMON_SPRITE_PLACEHOLDER =
       `<circle cx="60" cy="60" r="5" fill="#cbd5e1"/>` +
     `</svg>`
   );
+
+/**
+ * Custom per-type glyphs (24x24, filled with currentColor).
+ */
+export const TYPE_ICONS = {
+  normal: `<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="3"/>`,
+  fire: `<path d="M12 2c1 3.6-1.6 5.3-1.6 8 0 1.2.8 2 1.8 2 1.6 0 2.2-1.6 1.6-3.6C16.6 10 18.5 12.7 18.5 15.5 18.5 19.1 15.6 22 12 22s-6.5-2.9-6.5-6.5C5.5 10 11 7.4 12 2z"/>`,
+  water: `<path d="M12 2.5C9 7 5.5 10.8 5.5 15A6.5 6.5 0 0 0 18.5 15C18.5 10.8 15 7 12 2.5zm-3 12.6a.9.9 0 0 1 .9.9 2.2 2.2 0 0 0 2.2 2.2.9.9 0 1 1 0 1.8 4 4 0 0 1-4-4 .9.9 0 0 1 .9-.9z"/>`,
+  grass: `<path d="M20.5 3.5C11 3.5 4.5 8 4.5 15c0 1.6.4 3 1.1 4.2L3.3 21.5l1.2 1.2 2.4-2.4A8 8 0 0 0 11 21.5c7 0 9.5-7.5 9.5-18zM8 18.5l7.5-8.5-1-1L7 17.4z"/>`,
+  electric: `<path d="M13.6 1.8 4.5 13.6h6.2l-1.5 8.6 10.3-12.4h-6.3z"/>`,
+  ice: `<path d="M11 2h2v4.3l2.6-2.6 1.4 1.4-4 4v1.8l1.6-.9 1.5-5.4 1.9.5-.9 3.5 3.7-2.2 1 1.8-3.7 2.1 3.5 1-.5 1.9-5.4-1.5-1.6.9 1.6.9 5.4-1.5.5 1.9-3.5 1 3.7 2.1-1 1.8-3.7-2.2.9 3.5-1.9.5-1.5-5.4-1.6-.9v1.8l4 4-1.4 1.4-2.6-2.6V22h-2v-4.3l-2.6 2.6-1.4-1.4 4-4v-1.8l-1.6.9-1.5 5.4-1.9-.5.9-3.5-3.7 2.2-1-1.8 3.7-2.1-3.5-1 .5-1.9 5.4 1.5 1.6-.9-1.6-.9-5.4 1.5-.5-1.9 3.5-1L2.5 7l1-1.8 3.7 2.2-.9-3.5 1.9-.5 1.5 5.4 1.6.9V7.9l-4-4 1.4-1.4L11 6.3z"/>`,
+  fighting: `<path d="M7 4.5a2 2 0 0 1 4 0V9h.5V3.5a2 2 0 0 1 4 0V9h.5V5a2 2 0 0 1 4 0v7.5c0 5-3 9-8 9-3.8 0-7-2.5-7-6.5v-2.3c0-1.5 1-2.7 2.5-2.7H7z"/>`,
+  poison: `<path d="M12 2.5c-4.4 0-8 3.2-8 7.2 0 2.4 1.3 4.5 3.3 5.8V18a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1v-2.5c2-1.3 3.3-3.4 3.3-5.8 0-4-3.6-7.2-8-7.2zM9 8.2a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8zm6 0a1.9 1.9 0 1 1 0 3.8 1.9 1.9 0 0 1 0-3.8zM9.5 20h5v1.5h-5z"/>`,
+  ground: `<path d="M2 20.5 8.5 8l3.6 6.6 2.4-3.9L22 20.5zM15.5 3.5a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z"/>`,
+  flying: `<path d="M2 9.5c3.2 0 6 .6 8.4 2-1.9-3.4-1.4-6.6.6-9 .9 4 3.4 6.8 7.2 8.3l3.8-1.3-1.5 3.6c-1.4 5.5-5.4 8.6-10.6 8.6 1.4-1.3 2.2-2.8 2.4-4.6C8.6 17 5 14 2 9.5z"/>`,
+  psychic: `<path d="M12 5C6.5 5 2.6 9.3 1.5 12c1.1 2.7 5 7 10.5 7s9.4-4.3 10.5-7C21.4 9.3 17.5 5 12 5zm0 11.5a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9zm0-6.6a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 0 0 0-4.2z"/>`,
+  bug: `<path d="M9 4.2 7.4 2.6l1.1-1.1 2 2a4 4 0 0 1 3 0l2-2 1.1 1.1L15 4.2A3.9 3.9 0 0 1 16 6.5H8a3.9 3.9 0 0 1 1-2.3zM7 8h10v1.5h3.5v2H17V13h3.5v2H17v.5c0 .8-.2 1.6-.5 2.3l3 2.4-1.2 1.6-2.9-2.3A5.7 5.7 0 0 1 12.8 21V10.5h-1.6V21a5.7 5.7 0 0 1-2.6-1.5l-2.9 2.3-1.2-1.6 3-2.4A5.7 5.7 0 0 1 7 15.5V15H3.5v-2H7v-1.5H3.5v-2H7z"/>`,
+  rock: `<path d="M7.5 3.5h9l5 6.5-3 10.5h-13l-3-10.5zm1.3 2.2L5.6 10h4.2l2.2-4.3zm6.4 0L13.7 10h4.7z"/>`,
+  ghost: `<path d="M12 2.5a7.5 7.5 0 0 0-7.5 7.5v11.5l2.5-2 2.5 2 2.5-2 2.5 2 2.5-2 2.5 2V10A7.5 7.5 0 0 0 12 2.5zM9.2 8.5a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2zm5.6 0a1.6 1.6 0 1 1 0 3.2 1.6 1.6 0 0 1 0-3.2z"/>`,
+  dragon: `<path d="M3 4.5c4 .3 7 1.8 9 4.4 1.6-2.4 4.4-3.7 8.5-3.4-1.6 1.2-2.5 2.6-2.6 4.2l3.6 2-3.8.8c-.8 4.5-3.5 7.8-8.2 9.5 1-1.6 1.4-3.1 1.2-4.6-3.2-.6-5.4-2.6-6.4-6l3 .6C6.7 9.4 5.1 7 3 4.5z"/>`,
+  dark: `<path d="M14.5 2.5a9.5 9.5 0 1 0 7 15.8A8 8 0 0 1 14.5 2.5z"/>`,
+  steel: `<path d="M12 1.5 21 6.7v10.6L12 22.5 3 17.3V6.7zm0 6.6a3.9 3.9 0 1 0 0 7.8 3.9 3.9 0 0 0 0-7.8z"/>`,
+  fairy: `<path d="M12 1.5l2.4 6.2 6.6.4-5.1 4.2 1.7 6.4L12 15.1l-5.6 3.6 1.7-6.4L3 8.1l6.6-.4zM19 17.5l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9zM5 1.5l.7 1.6 1.6.7-1.6.7L5 6.1l-.7-1.6-1.6-.7 1.6-.7z"/>`,
+};
+
+export function typeIcon(type, extraClass = "") {
+  const inner = TYPE_ICONS[String(type).toLowerCase()];
+  if (!inner) return "";
+  const cls = extraClass ? `type-icon ${extraClass}` : "type-icon";
+  return `<svg class="${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${inner}</svg>`;
+}
+
+export function typeBadge(type) {
+  return `<span class="type-badge type-${type}">${typeIcon(type)}<span>${type}</span></span>`;
+}
+
+const ITEM_SPRITE_BASE = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/items/";
+
+function slugifyItem(name) {
+  return String(name)
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/é/g, "e")
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+/**
+ * Resolves the PokeAPI item sprite for an evolution requirement.
+ * Item-based evolutions show the item; level-based ones show a Rare Candy.
+ */
+export function evolutionItemSlug(requirement, explicitItem) {
+  if (explicitItem) return slugifyItem(explicitItem);
+  const req = String(requirement || "Level up");
+  const itemMatch = req.match(/(?:Use|Hold|holding)\s+([A-Z][A-Za-z.'’é\- ]+?)(?=\s*(?:\(|\/|$|\bwith\b|\bat\b|\bin\b))/);
+  if (itemMatch) return slugifyItem(itemMatch[1]);
+  if (/level|friendship|affection|knows/i.test(req)) return "rare-candy";
+  const leadingItem = req.match(/^((?:Razor|Oval|Black|Peat|Sweet|Linking|Auspicious|Malicious|Metal|Upgrade|Dubious|Whipped|Sachet|Prism|Reaper|Electirizer|Magmarizer|Protector|King's|Deep|Dragon)[A-Za-z'’ ]*?)(?=\s*\(|$)/);
+  if (leadingItem) return slugifyItem(leadingItem[1]);
+  return "";
+}
+
+export function evolutionItemImg(requirement, explicitItem) {
+  const slug = evolutionItemSlug(requirement, explicitItem);
+  if (!slug) return "";
+  return `<img class="evo-item-sprite" src="${ITEM_SPRITE_BASE}${slug}.png" alt="" loading="lazy" decoding="async" onerror="this.remove()" />`;
+}

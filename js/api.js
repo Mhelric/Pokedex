@@ -488,11 +488,17 @@ export function parseEvolutionDetails(detailsList) {
   return Array.from(uniqueConditions).join(" / ");
 }
 
+function getEvolutionItemName(detailsList) {
+  const d = (detailsList || []).find((x) => x.item || x.held_item);
+  return d ? (d.item || d.held_item).name : "";
+}
+
 function parseEvolutionChain(chainNode) {
   const result = {
     speciesName: chainNode.species.name,
     speciesUrl: chainNode.species.url,
     evolutionRequirement: parseEvolutionDetails(chainNode.evolution_details),
+    evolutionItem: getEvolutionItemName(chainNode.evolution_details),
     evolvesTo: [],
     battleForms: []
   };

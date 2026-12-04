@@ -15,7 +15,7 @@ import {
   buildSpriteFallbacks,
   fixSpriteUrl,
 } from "./api.js";
-import { svgIcon, POKEMON_SPRITE_PLACEHOLDER } from "./icons.js";
+import { svgIcon, typeBadge, typeIcon, POKEMON_SPRITE_PLACEHOLDER } from "./icons.js";
 import {
   startCameraStream,
   stopCameraStream,
@@ -644,6 +644,10 @@ function setupCustomDropdown(dropdownId, onSelectCallback) {
   const trigger = dropdown.querySelector(".dropdown-trigger");
   const label = dropdown.querySelector(".trigger-label");
   const options = dropdown.querySelectorAll(".dropdown-option");
+  options.forEach((opt) => {
+    const icon = typeIcon(opt.dataset.value, "dropdown-type-icon type-tint-" + opt.dataset.value);
+    if (icon && !opt.querySelector(".type-icon")) opt.insertAdjacentHTML("afterbegin", icon);
+  });
 
   trigger.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1219,7 +1223,7 @@ function openPCDrawer(pokemon) {
 
   if (pcMonTypes) {
     pcMonTypes.innerHTML = (pokemon.types || [])
-      .map((t) => `<span class="type-badge type-${t}">${t}</span>`)
+      .map((t) => typeBadge(t))
       .join("");
   }
 
