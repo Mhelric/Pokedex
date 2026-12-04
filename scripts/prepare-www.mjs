@@ -13,7 +13,7 @@ const FILES_TO_COPY = [
   "favicon.png",
 ];
 
-const DIRS_TO_COPY = ["styles", "js", "data", "icons", "audio"];
+const DIRS_TO_COPY = ["styles", "js", "data", "icons"];
 
 fs.rmSync(outDir, { recursive: true, force: true });
 fs.mkdirSync(outDir, { recursive: true });

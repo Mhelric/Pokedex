@@ -1,7 +1,6 @@
 // ==========================================
 // CHIPTUNE: original 8-bit background loops, synthesized live with Web Audio
-// (square lead, pulse harmony, triangle bass, noise drums), plus the app-wide
-// background song (audio/main-bg.mp3) at the bottom of this file.
+// (square lead, pulse harmony, triangle bass, noise drums). No audio files.
 // ==========================================
 
 const MUTE_KEY = "quiz_music_muted";
@@ -197,7 +196,6 @@ export function playMusic(name) {
     return;
   }
   stopMusic(true);
-  duckBg(true);
   current = { name, step: 0, nextTime: ctx.currentTime + 0.05, timer: null };
   current.timer = setInterval(scheduler, 25);
   scheduler();
@@ -205,21 +203,18 @@ export function playMusic(name) {
 }
 
 export function stopMusic(immediate = false) {
-  if (!current) {
-    stopPlaylist(immediate);
-    return;
-  }
-  stopPlaylist(immediate);
+  if (!current) return;
   const old = current;
   current = null;
-  duckBg(false);
   if (immediate || !ctx) {
     clearInterval(old.timer);
     if (master) master.gain.value = 0;
+    scheduleIdleSuspend();
     return;
   }
   fadeTo(0, 0.35);
   setTimeout(() => clearInterval(old.timer), 400);
+  scheduleIdleSuspend();
 }
 
 export function isMusicMuted() {
@@ -230,8 +225,6 @@ export function setMusicMuted(value) {
   muted = Boolean(value);
   localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
   if (current) fadeTo(muted ? 0 : 0.55, 0.25);
-  updateBgGain(0.25);
-  if (playlist) playlist.audio.muted = muted;
   listeners.forEach((fn) => fn(muted));
 }
 
@@ -272,13 +265,8 @@ document.addEventListener("click", (e) => {
 // Pause when the app goes to the background
 document.addEventListener("visibilitychange", () => {
   if (!ctx) return;
-  if (document.visibilityState === "hidden") {
-    ctx.suspend();
-    playlist?.audio.pause();
-  } else {
-    if (current || bgSource) ctx.resume();
-    playlist?.audio.play().catch(() => {});
-  }
+  if (document.visibilityState === "hidden") ctx.suspend();
+  else if (current) ctx.resume();
 });
 
 // ==========================================
@@ -343,6 +331,10 @@ const SFX = {
   genDone() {
     ["G5", "C6", "E6", "G6", "C7"].forEach((n, i) => sfxTone(freq(n), i * 0.06, 0.12, { duty: 0.25, vol: 0.09 }));
   },
+  // Very soft UI click for every button on the site
+  click() {
+    sfxTone(freq("E6"), 0, 0.035, { duty: 0.125, vol: 0.035, slideTo: freq("A6") });
+  },
   // Clock tick for the last seconds
   tick() {
     sfxTone(1800, 0, 0.03, { type: "square", duty: 0.125, vol: 0.05 });
@@ -359,137 +351,26 @@ const SFX = {
   },
 };
 
+// Put the audio engine to sleep shortly after the last sound when no music
+// is playing, so an idle page doesn't keep Chrome's audio pipeline busy.
+let idleTimer = null;
+function scheduleIdleSuspend() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!current && ctx && ctx.state === "running") ctx.suspend();
+  }, 2500);
+}
+
 export function playSfx(name) {
   if (muted || !SFX[name] || !ensureSfx()) return;
   SFX[name]();
+  scheduleIdleSuspend();
 }
 
-// ==========================================
-// MAIN BACKGROUND SONG: looped mp3 played quietly behind the whole app.
-// The file is 0.25s of silence, one 70.63s loop of the song (crossfaded into
-// itself), then a 1s copy of the loop's start. Any loop window of exactly
-// BG_LOOP_SECONDS inside that copy is seamless, so starting the window at
-// 0.5s keeps mp3 encoder delay and padding out of it.
-// ==========================================
-const BG_URL = "./audio/main-bg.webm";
-const BG_LOOP_SECONDS = 70.63;
-const BG_VOLUME = 0.22;
-let bgGain = null;
-let bgSource = null;
-let bgDucked = false;
-let bgLoading = false;
-
-function bgTarget() {
-  return muted || bgDucked ? 0 : BG_VOLUME;
-}
-
-function updateBgGain(seconds = 0.6) {
-  if (!bgGain) return;
-  const now = ctx.currentTime;
-  bgGain.gain.cancelScheduledValues(now);
-  bgGain.gain.setValueAtTime(bgGain.gain.value, now);
-  bgGain.gain.linearRampToValueAtTime(bgTarget(), now + seconds);
-}
-
-function duckBg(on) {
-  bgDucked = on;
-  updateBgGain(on ? 0.3 : 1.2);
-}
-
-async function startBgMusic() {
-  if (bgSource || bgLoading || !ensureContext()) return;
-  bgLoading = true;
-  try {
-    if (ctx.state === "suspended") await ctx.resume();
-    const res = await fetch(BG_URL);
-    const decoded = await ctx.decodeAudioData(await res.arrayBuffer());
-    // Keep one mono channel only: a decoded stereo float buffer of the loop is
-    // ~27 MB of RAM; quiet background music doesn't need the stereo image.
-    const buffer = ctx.createBuffer(1, decoded.length, decoded.sampleRate);
-    const mono = buffer.getChannelData(0);
-    const left = decoded.getChannelData(0);
-    const right = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : left;
-    for (let i = 0; i < mono.length; i++) mono[i] = (left[i] + right[i]) * 0.5;
-    const loopStart = 0.5;
-    bgGain = ctx.createGain();
-    bgGain.gain.value = 0;
-    bgGain.connect(ctx.destination);
-    bgSource = ctx.createBufferSource();
-    bgSource.buffer = buffer;
-    bgSource.loop = true;
-    bgSource.loopStart = loopStart;
-    bgSource.loopEnd = loopStart + BG_LOOP_SECONDS;
-    bgSource.connect(bgGain);
-    bgSource.start(0, 0.25);
-    updateBgGain(2);
-  } catch (err) {
-    console.warn("Background music unavailable", err);
-  } finally {
-    bgLoading = false;
-  }
-}
-
-// Browsers only allow audio after a user gesture: start on the first one
-["pointerdown", "keydown", "touchstart"].forEach((type) =>
-  document.addEventListener(type, startBgMusic, { once: true, passive: true })
-);
-
-// ==========================================
-// GENERATION PLAYLIST: one Opus track per generation (audio/gen/gen-N.webm),
-// all loudness-matched to -18 LUFS. Plays the picked gens in order, one after
-// another, and loops back to the first; a single gen just repeats.
-// ==========================================
-const GEN_VOLUME = 0.5;
-let playlist = null; // { gens, index, audio }
-
-function playGenTrack() {
-  const { gens, index, audio } = playlist;
-  audio.src = `./audio/gen/gen-${gens[index]}.webm`;
-  audio.play().catch(() => {});
-}
-
-export function playGenPlaylist(gens) {
-  const list = [...gens].map(Number).filter((g) => g >= 1 && g <= 9).sort((a, b) => a - b);
-  if (!list.length) return;
-  if (playlist && playlist.gens.join() === list.join()) {
-    playlist.audio.play().catch(() => {});
-    return;
-  }
-  stopMusic(true);
-  duckBg(true);
-  const audio = new Audio();
-  audio.preload = "auto";
-  audio.volume = GEN_VOLUME;
-  audio.muted = muted;
-  audio.loop = list.length === 1;
-  playlist = { gens: list, index: 0, audio };
-  audio.addEventListener("ended", () => {
-    if (!playlist || playlist.audio !== audio) return;
-    playlist.index = (playlist.index + 1) % playlist.gens.length;
-    playGenTrack();
-  });
-  playGenTrack();
-}
-
-function stopPlaylist(immediate = false) {
-  if (!playlist) return;
-  const { audio } = playlist;
-  playlist = null;
-  duckBg(false);
-  if (immediate) {
-    audio.pause();
-    audio.removeAttribute("src");
-    return;
-  }
-  const start = audio.volume;
-  let step = 0;
-  const fade = setInterval(() => {
-    step++;
-    audio.volume = Math.max(0, start * (1 - step / 8));
-    if (step >= 8) {
-      clearInterval(fade);
-      audio.pause();
-      audio.removeAttribute("src");
-    }
-  }, 45);
-}
+// Subtle chiptune click on every button across the site
+const CLICKABLE = 'button, [role="button"], a[href], .pokemon-card, .qh-chip, .evo-node, summary';
+document.addEventListener("click", (e) => {
+  const el = e.target.closest?.(CLICKABLE);
+  if (!el || el.disabled || el.matches("[data-music-toggle]")) return;
+  playSfx("click");
+}, true);
