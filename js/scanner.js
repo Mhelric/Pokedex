@@ -17,7 +17,7 @@ function setScannerStatus(statusElement, iconName, message) {
 
 const SCAN_API_URL =
   typeof window !== "undefined" && window.Capacitor?.isNativePlatform?.()
-    ? "https://pokedex-app-v1-0-4.vercel.app/api/scan"
+    ? "https://pokedexapp-v1.vercel.app/api/scan"
     : "/api/scan";
 
 let mediaStream = null;
