@@ -4784,3 +4784,15 @@ button:focus-visible,
   width: 100% !important;
   flex-wrap: wrap !important;
 }
+
+/* Single-path columns size to their content so nested splits stay centered */
+.evo-stage-branches[data-count="1"] > .evo-branch-col {
+  width: auto !important;
+  min-width: 0 !important;
+  flex: 0 0 auto !important;
+  align-items: center;
+}
+.evo-branch-col > .evo-stage-node {
+  width: auto !important;
+  align-items: center !important;
+}
