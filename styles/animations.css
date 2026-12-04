@@ -752,3 +752,11 @@
 .pokeball-overlay.opened {
   transition: none;
 }
+/* Only the center button wobbles; halves stay edge-to-edge (no white gaps) */
+.pokeball-overlay.wobble .pokeball-half {
+  animation: none;
+}
+.pokeball-overlay .pokeball-half {
+  margin: 0 -24px;
+  width: calc(100% + 48px);
+}
