@@ -648,3 +648,107 @@
     scroll-behavior: auto !important;
   }
 }
+/* ==========================================
+   POKÉBALL INTRO v2: pop-in, wobble, flash, spring open
+   ========================================== */
+.pokeball-overlay {
+  transition: visibility 0s 0.75s;
+}
+
+.pokeball-overlay .pokeball-middle-stripe {
+  transition: none;
+}
+
+/* 1. Button pops in with overshoot */
+.pokeball-overlay .pokeball-center-outer {
+  animation: pbPopIn 0.42s cubic-bezier(0.34, 1.7, 0.5, 1) both;
+}
+.pokeball-overlay .pokeball-center-inner {
+  animation: none;
+}
+
+/* 2. Whole ball wobbles like a capture shake */
+.pokeball-overlay.wobble .pokeball-half,
+.pokeball-overlay.wobble .pokeball-middle-stripe {
+  animation: pbWobble 0.46s cubic-bezier(0.36, 0, 0.3, 1) both;
+}
+.pokeball-overlay.wobble .pokeball-middle-stripe {
+  animation-name: pbWobbleCenter;
+}
+
+/* 3. Button flashes */
+.pokeball-overlay.flash .pokeball-center-inner {
+  animation: pbFlash 0.22s ease-out both;
+}
+
+/* 4. Halves snap apart with a quick squash first */
+.pokeball-overlay.open .pokeball-half {
+  transition: none;
+}
+.pokeball-overlay.open .pokeball-top {
+  animation: pbOpenTop 0.62s cubic-bezier(0.5, -0.35, 0.25, 1) forwards;
+}
+.pokeball-overlay.open .pokeball-bottom {
+  animation: pbOpenBottom 0.62s cubic-bezier(0.5, -0.35, 0.25, 1) forwards;
+}
+.pokeball-overlay.open .pokeball-middle-stripe {
+  animation: pbCenterBurst 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes pbPopIn {
+  0% { transform: scale(0) rotate(-90deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes pbWobble {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  45% { transform: translateX(8px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(2px); }
+}
+@keyframes pbWobbleCenter {
+  0%, 100% { transform: translate(-50%, -50%) rotate(0); }
+  20% { transform: translate(calc(-50% - 10px), -50%) rotate(-14deg); }
+  45% { transform: translate(calc(-50% + 8px), -50%) rotate(10deg); }
+  70% { transform: translate(calc(-50% - 4px), -50%) rotate(-5deg); }
+  85% { transform: translate(calc(-50% + 2px), -50%) rotate(2deg); }
+}
+@keyframes pbFlash {
+  0% { background-color: #ffffff; box-shadow: 0 0 0 rgba(255, 255, 255, 0); transform: scale(1); }
+  50% { background-color: #fef9c3; box-shadow: 0 0 40px 18px rgba(255, 255, 255, 0.95); transform: scale(1.15); }
+  100% { background-color: #ffffff; box-shadow: 0 0 20px 6px rgba(255, 255, 255, 0.6); transform: scale(1.05); }
+}
+@keyframes pbOpenTop {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-104%); }
+}
+@keyframes pbOpenBottom {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(104%); }
+}
+@keyframes pbCenterBurst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  45% { opacity: 1; transform: translate(-50%, -50%) scale(1.35); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+}
+
+/* App content springs in as the ball opens */
+.pokeball-overlay.open ~ .app-header,
+.pokeball-overlay.open ~ main {
+  animation: pbContentIn 0.55s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+}
+@keyframes pbContentIn {
+  0% { opacity: 0; transform: scale(0.96) translateY(8px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pokeball-overlay *,
+  .pokeball-overlay.open ~ .app-header,
+  .pokeball-overlay.open ~ main {
+    animation-duration: 0.01ms !important;
+  }
+}
+.pokeball-overlay.opened {
+  transition: none;
+}

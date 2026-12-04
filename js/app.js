@@ -309,12 +309,19 @@ function triggerPokeballOpening() {
   const overlay = document.getElementById("pokeball-overlay");
   if (!overlay) return;
 
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduce) {
+    overlay.classList.add("open", "opened");
+    return;
+  }
+  // pop-in (CSS, 420ms) -> wobble -> flash -> spring open
+  setTimeout(() => overlay.classList.add("wobble"), 380);
+  setTimeout(() => overlay.classList.add("flash"), 820);
   setTimeout(() => {
+    overlay.classList.remove("wobble");
     overlay.classList.add("open");
-    setTimeout(() => {
-      overlay.classList.add("opened");
-    }, 800);
-  }, 500);
+  }, 960);
+  setTimeout(() => overlay.classList.add("opened"), 1640);
 }
 
 // Sparkle Burst Trigger (No Glow)
