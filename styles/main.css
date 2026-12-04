@@ -4735,3 +4735,52 @@ button:focus-visible,
   border-color: #334155;
   background: rgba(30, 41, 59, 0.5);
 }
+
+/* Split evolutions (final): fixed-width columns, never squished or
+   overlapping. If the screen is too narrow the row scrolls sideways. */
+.evolution-tree-container {
+  align-items: safe center;
+}
+.evo-stage-node {
+  align-items: safe center !important;
+}
+.evo-stage-branches[data-count="2"],
+.evo-stage-branches[data-count="3"] {
+  width: max-content !important;
+  justify-content: center !important;
+}
+.evo-stage-branches[data-count="2"],
+.evo-stage-branches[data-count="3"] {
+  flex-wrap: nowrap !important;
+  column-gap: 10px !important;
+}
+.evo-stage-branches > .evo-branch-col,
+.evo-stage-branches[data-count="2"] > .evo-branch-col,
+.evo-stage-branches[data-count="3"] > .evo-branch-col {
+  flex: 0 0 auto !important;
+  width: 116px;
+  max-width: none;
+  min-width: 116px;
+  box-sizing: border-box;
+}
+.evo-trigger-pill {
+  overflow-wrap: normal !important;
+  word-break: normal !important;
+  max-width: 108px !important;
+}
+.evo-split .evo-node,
+.evo-branch-col .evo-node {
+  width: 100px !important;
+  min-width: 100px !important;
+  max-width: 100px !important;
+  box-sizing: border-box;
+}
+.evo-split .evo-node span {
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: auto;
+}
+.evo-stage-branches:not([data-count="2"]):not([data-count="3"]) {
+  width: 100% !important;
+  flex-wrap: wrap !important;
+}
