@@ -585,3 +585,28 @@
 .quiz-hub-overlay .qh-head,
 .quiz-hub-overlay .rush-top-row { margin-right: 96px; }
 #game-modal .game-header { padding-right: 96px; }
+
+/* Dex Rush card: sprites start as shadows and reveal one by one on hover */
+.qh-art-grid .px-sprite {
+  filter: brightness(0);
+  opacity: 0.8;
+  transform: scale(0.9);
+  transition: filter 0.25s ease, opacity 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+.qh-choice-rush:hover .qh-art-grid .px-sprite,
+.qh-choice-rush:focus-visible .qh-art-grid .px-sprite {
+  filter: none;
+  opacity: 1;
+  transform: scale(1);
+}
+.qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(1) { transition-delay: 0s; }
+.qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(2) { transition-delay: 0.12s; }
+.qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(3) { transition-delay: 0.24s; }
+.qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(4) { transition-delay: 0.36s; }
+.qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(5) { transition-delay: 0.48s; }
+.qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(6) { transition-delay: 0.6s; }
+.qh-choice-wtp:focus-visible .qh-silhouette { filter: none; opacity: 1; }
+@media (hover: none) {
+  /* Touch screens can't hover: show the sprites */
+  .qh-art-grid .px-sprite, .qh-silhouette { filter: none; opacity: 1; transform: none; }
+}
