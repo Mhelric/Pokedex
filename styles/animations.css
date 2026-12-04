@@ -760,3 +760,14 @@
   margin: 0 -24px;
   width: calc(100% + 48px);
 }
+/* Halves extend past the top/bottom so the anticipation squash never exposes the page */
+.pokeball-overlay .pokeball-top {
+  margin-top: -60px;
+  padding-top: 60px;
+  box-sizing: content-box;
+}
+.pokeball-overlay .pokeball-bottom {
+  margin-bottom: -60px;
+  padding-bottom: 60px;
+  box-sizing: content-box;
+}
