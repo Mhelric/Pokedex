@@ -7,7 +7,8 @@ import { svgIcon } from "./icons.js";
 import { escapeHtml } from "./utils.js";
 
 let currentTarget = null;
-let currentStreak = 0;
+// Streak survives closing the game or reloading the page
+let currentStreak = Number(localStorage.getItem("minigame_streak")) || 0;
 let highScore = Number(localStorage.getItem("minigame_highscore")) || 0;
 let minigameRoundToken = 0;
 let activeMinigameController = null;
@@ -85,6 +86,7 @@ export async function startNewRound(
     </div>
   `;
 
+  localStorage.setItem("minigame_streak", String(currentStreak));
   if (streakElem) streakElem.textContent = currentStreak;
   if (highScoreElem) highScoreElem.textContent = highScore;
 

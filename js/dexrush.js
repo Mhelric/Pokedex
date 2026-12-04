@@ -92,6 +92,40 @@ const state = {
   lastFound: [],
 };
 
+const SAVE_KEY = "dexrush_saved_run";
+
+function saveRun() {
+  if (!state.pool.length || state.finished) return;
+  const data = {
+    gens: [...state.gens],
+    timerMin: state.timerMin,
+    shadows: state.shadows,
+    found: [...state.found],
+    elapsed: Date.now() - state.startedAt,
+    savedAt: Date.now(),
+  };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch {}
+}
+
+function clearSavedRun() {
+  localStorage.removeItem(SAVE_KEY);
+}
+
+function getSavedRun() {
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE_KEY) || "null");
+    if (!data || !Array.isArray(data.gens) || !data.gens.length) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+window.addEventListener("pagehide", () => { if (state.timerHandle) saveRun(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && state.timerHandle) saveRun();
+});
+
 let root = null;
 let onPickWhosThat = null;
 
@@ -108,7 +142,7 @@ function ensureRoot() {
   root.setAttribute("role", "dialog");
   root.setAttribute("aria-modal", "true");
   root.setAttribute("aria-label", "Quiz");
-  root.innerHTML = `<div class="modal-card quiz-hub-card"><div class="quiz-hub-body"></div></div>`;
+  root.innerHTML = `<div class="modal-card quiz-hub-card">${closeBtnHtml()}<div class="quiz-hub-body"></div></div>`;
   document.body.appendChild(root);
 
   root.addEventListener("click", (e) => {
@@ -137,13 +171,13 @@ function sprite(id, cls = "") {
 
 // ---------- screens ----------
 function renderChooser() {
-  stopTimer();
+  pauseRun();
   body().innerHTML = `
-    ${closeBtnHtml()}
     <header class="qh-head">
       <span class="qh-kicker">Quiz</span>
       <h2 class="qh-title">Pick a game</h2>
     </header>
+    ${resumeBannerHtml()}
     <div class="qh-choices">
       <button type="button" class="qh-choice qh-choice-wtp" data-action="whos-that">
         <span class="qh-choice-art">${sprite(25, "qh-silhouette")}</span>
@@ -167,8 +201,27 @@ function renderChooser() {
   `;
 }
 
+function resumeBannerHtml() {
+  const saved = getSavedRun();
+  if (!saved) return "";
+  const total = GENS.filter((g) => saved.gens.includes(g.gen)).reduce((n, g) => n + g.end - g.start + 1, 0);
+  const gensLabel = saved.gens.length === GENS.length ? "All generations" : `Gen ${saved.gens.sort((a, b) => a - b).join(", ")}`;
+  const timeLabel = saved.timerMin ? `${formatTime(saved.timerMin * 60000 - saved.elapsed)} left` : `${formatTime(saved.elapsed)} played`;
+  return `
+    <div class="qh-resume">
+      <div class="qh-resume-text">
+        <strong>Unfinished Dex Rush</strong>
+        <span>${saved.found.length}/${total} named &middot; ${gensLabel} &middot; ${timeLabel}</span>
+      </div>
+      <div class="qh-resume-actions">
+        <button type="button" class="qh-ghost" data-action="discard-run">Discard</button>
+        <button type="button" class="qh-primary" data-action="resume-run">Resume <i class="fa-solid fa-play" aria-hidden="true"></i></button>
+      </div>
+    </div>`;
+}
+
 function renderSetup() {
-  stopTimer();
+  pauseRun();
   const genChips = GENS.map(
     (g) => `
       <button type="button" class="qh-chip ${state.gens.has(g.gen) ? "on" : ""}" data-gen="${g.gen}" aria-pressed="${state.gens.has(g.gen)}">
@@ -182,7 +235,6 @@ function renderSetup() {
   const best = JSON.parse(localStorage.getItem(bestKey()) || "null");
 
   body().innerHTML = `
-    ${closeBtnHtml()}
     <header class="qh-head">
       <button type="button" class="qh-back" data-action="chooser" aria-label="Back"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
       <div>
@@ -227,17 +279,33 @@ function renderSetup() {
   `;
 }
 
-async function startRun() {
+async function startRun(resume = null) {
   const species = await loadSpecies();
+  if (resume) {
+    state.gens = new Set(resume.gens);
+    state.timerMin = resume.timerMin;
+    state.shadows = Boolean(resume.shadows);
+  } else {
+    clearSavedRun();
+  }
   const ranges = GENS.filter((g) => state.gens.has(g.gen));
   state.pool = species.filter((s) => ranges.some((g) => s.id >= g.start && s.id <= g.end));
   state.found = new Set();
   state.finished = false;
   state.lastFound = [];
   state.pendingMatch = null;
-  state.startedAt = Date.now();
+  state.startedAt = Date.now() - (resume ? resume.elapsed : 0);
   renderGame();
+  if (resume) {
+    const byId = new Map(state.pool.map((s) => [s.id, s]));
+    resume.found.forEach((id) => {
+      const mon = byId.get(id);
+      if (mon) revealFound(mon, false);
+    });
+    updateCounts();
+  }
   startTimer();
+  saveRun();
 }
 
 function renderGame() {
@@ -266,7 +334,6 @@ function renderGame() {
     .join("");
 
   body().innerHTML = `
-    ${closeBtnHtml()}
     <div class="rush-top">
       <div class="rush-top-row">
         <button type="button" class="qh-back" data-action="rush-setup" aria-label="Back to setup"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
@@ -351,10 +418,23 @@ function commitPending() {
   if (input && pending.mon.answers.includes(normalize(input.value))) acceptMon(pending.mon);
 }
 
+function revealFound(mon, animate = true) {
+  state.found.add(mon.id);
+  const cell = body().querySelector(`.rush-cell[data-id="${mon.id}"]`);
+  if (cell) {
+    cell.classList.remove("shadow");
+    cell.classList.add("found");
+    if (!animate) cell.classList.add("no-anim");
+    cell.innerHTML = `${sprite(mon.id)}<span class="rush-name">${escapeHtml(mon.display)}</span>`;
+    cell.title = `#${mon.id} ${mon.display}`;
+  }
+}
+
 function acceptMon(mon) {
   state.found.add(mon.id);
   const input = body().querySelector("#rush-input");
   if (input) input.value = "";
+  saveRun();
 
   const cell = body().querySelector(`.rush-cell[data-id="${mon.id}"]`);
   if (cell) {
@@ -392,6 +472,7 @@ function finishRun(gaveUp) {
   if (state.finished) return;
   state.finished = true;
   stopTimer();
+  clearSavedRun();
   // Reveal what was missed
   state.pool.forEach((s) => {
     if (state.found.has(s.id)) return;
@@ -428,7 +509,16 @@ function startTimer() {
     }
   };
   tick();
-  state.timerHandle = setInterval(tick, 250);
+  let ticks = 0;
+  state.timerHandle = setInterval(() => {
+    tick();
+    if (++ticks % 20 === 0) saveRun();
+  }, 250);
+}
+
+function pauseRun() {
+  if (state.timerHandle && !state.finished) saveRun();
+  stopTimer();
 }
 
 function stopTimer() {
@@ -482,6 +572,15 @@ function onHubClick(e) {
     case "start":
       startRun();
       break;
+    case "resume-run": {
+      const saved = getSavedRun();
+      if (saved) startRun(saved);
+      break;
+    }
+    case "discard-run":
+      clearSavedRun();
+      renderChooser();
+      break;
     case "give-up":
       finishRun(true);
       break;
@@ -508,7 +607,7 @@ export function openQuizHub() {
 
 export function closeQuizHub() {
   if (!root) return;
-  stopTimer();
+  pauseRun();
   clearTimeout(state.pendingMatch?.timer);
   root.classList.add("hidden");
   document.body.classList.remove("quiz-hub-open");
