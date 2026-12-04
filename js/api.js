@@ -1293,11 +1293,45 @@ export async function fetchPokemonMinigame(nameOrId, signal = null) {
 /**
  * Fetches summary data (pokemon + species) for grid, team, favorites, PC box, and scanner.
  */
+// Pre-built compact card data for every Pokémon (data/summaries.json, made by
+// scripts/build-summaries.mjs). One small file instead of ~485 KB of raw
+// PokeAPI JSON per card, which caused a CPU/GC hitch on every scroll batch.
+let staticSummariesPromise = null;
+function loadStaticSummaries() {
+  if (!staticSummariesPromise) {
+    const url = new URL("../data/summaries.json", import.meta.url);
+    staticSummariesPromise = fetch(url)
+      .then((r) => (r.ok ? r.json() : {}))
+      .then((byName) => {
+        const byId = new Map();
+        for (const mon of Object.values(byName)) byId.set(Number(mon.id), mon);
+        return { byName, byId };
+      })
+      .catch(() => ({ byName: {}, byId: new Map() }));
+  }
+  return staticSummariesPromise;
+}
+
+async function getStaticSummary(nameOrId) {
+  const { byName, byId } = await loadStaticSummaries();
+  const key = String(nameOrId).toLowerCase().trim().replace(/\s+/g, "-");
+  const num = Number(key);
+  const hit = !isNaN(num) && num > 0 ? byId.get(num) : byName[key];
+  return hit ? { ...hit, abilities: hit.abilities.map((a) => ({ ...a })), stats: { ...hit.stats }, types: [...hit.types] } : null;
+}
+
 export async function fetchPokemonSummary(nameOrId, signal = null) {
   const cached = getCachedPokemon(nameOrId);
   if (cached) {
     signal?.throwIfAborted?.();
     return cached;
+  }
+
+  const prebuilt = await getStaticSummary(nameOrId);
+  signal?.throwIfAborted?.();
+  if (prebuilt) {
+    setCachedPokemon(prebuilt);
+    return prebuilt;
   }
 
   try {

@@ -902,7 +902,8 @@ async function loadScrollBatch(isFirstBatch = false) {
       currentDisplayedPokemon = [...currentDisplayedPokemon, ...pokemonList];
     }
 
-    renderPokemonGrid(pokemonList, gridContainer, spriteDisplayMode, !isFirstBatch);
+    await renderPokemonGrid(pokemonList, gridContainer, spriteDisplayMode, !isFirstBatch);
+    if (signal.aborted) return;
     if (failed && failed.length > 0) {
       renderBatchRetryBanner(failed);
     }

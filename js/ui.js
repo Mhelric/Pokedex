@@ -214,6 +214,8 @@ export function renderSkeletonGrid(containerElement, count = 8) {
 export function renderPokemonGrid(pokemonList, containerElement, spriteMode = "artwork", append = false) {
   if (!append) {
     containerElement.innerHTML = "";
+    // Invalidate any batch still being added card by card
+    containerElement.dataset.renderGen = String(Number(containerElement.dataset.renderGen || 0) + 1);
   }
 
   if (!pokemonList || pokemonList.length === 0) {
@@ -223,24 +225,37 @@ export function renderPokemonGrid(pokemonList, containerElement, spriteMode = "a
     return;
   }
 
-  const cardsHtml = pokemonList
-    .map((pokemon) => createPokemonCard(pokemon, spriteMode))
-    .join("");
-
   if (append) {
-    const scrollLoader = document.getElementById("scroll-loader");
-    if (scrollLoader) scrollLoader.remove();
-
-    // Insert before sentinel so the sentinel stays at the very end of the grid
-    const sentinel = containerElement.querySelector("#grid-sentinel");
-    if (sentinel) {
-      sentinel.insertAdjacentHTML("beforebegin", cardsHtml);
-    } else {
-      containerElement.insertAdjacentHTML("beforeend", cardsHtml);
-    }
+    // Add scroll batches one card per frame in the background, so a new batch
+    // never freezes scrolling with one big style/layout/decode pass.
+    return appendCardsGradually(pokemonList, containerElement, spriteMode);
   } else {
-    containerElement.innerHTML = cardsHtml;
+    containerElement.innerHTML = pokemonList.map((pokemon) => createPokemonCard(pokemon, spriteMode)).join("");
   }
+}
+
+function appendCardsGradually(pokemonList, containerElement, spriteMode) {
+  return new Promise((resolve) => {
+    let i = 0;
+    const gen = containerElement.dataset.renderGen;
+    const addOne = () => {
+      // Grid was reset (new search/filter) while we were still adding
+      if (!containerElement.isConnected || containerElement.dataset.renderGen !== gen) return resolve();
+      const scrollLoader = document.getElementById("scroll-loader");
+      const sentinel = containerElement.querySelector("#grid-sentinel");
+      const anchor = scrollLoader || sentinel;
+      const html = createPokemonCard(pokemonList[i], spriteMode);
+      if (anchor) anchor.insertAdjacentHTML("beforebegin", html);
+      else containerElement.insertAdjacentHTML("beforeend", html);
+      i++;
+      if (i < pokemonList.length) requestAnimationFrame(addOne);
+      else {
+        scrollLoader?.remove();
+        resolve();
+      }
+    };
+    requestAnimationFrame(addOne);
+  });
 }
 
 export function renderFavoritesGrid(pokemonList, containerElement) {
