@@ -196,6 +196,7 @@ export function playMusic(name) {
     return;
   }
   stopMusic(true);
+  duckBg(true);
   current = { name, step: 0, nextTime: ctx.currentTime + 0.05, timer: null };
   current.timer = setInterval(scheduler, 25);
   scheduler();
@@ -203,9 +204,11 @@ export function playMusic(name) {
 }
 
 export function stopMusic(immediate = false) {
+  stopPlaylist(immediate);
   if (!current) return;
   const old = current;
   current = null;
+  duckBg(false);
   if (immediate || !ctx) {
     clearInterval(old.timer);
     if (master) master.gain.value = 0;
@@ -225,6 +228,8 @@ export function setMusicMuted(value) {
   muted = Boolean(value);
   localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
   if (current) fadeTo(muted ? 0 : 0.55, 0.25);
+  updateBgVolume();
+  if (playlist) playlist.audio.muted = muted;
   listeners.forEach((fn) => fn(muted));
 }
 
@@ -264,8 +269,16 @@ document.addEventListener("click", (e) => {
 
 // Pause when the app goes to the background
 document.addEventListener("visibilitychange", () => {
+  const hidden = document.visibilityState === "hidden";
+  if (hidden) {
+    bgAudio?.pause();
+    playlist?.audio.pause();
+  } else {
+    if (bgAudio && !bgDucked && !muted) bgAudio.play().catch(() => {});
+    playlist?.audio.play().catch(() => {});
+  }
   if (!ctx) return;
-  if (document.visibilityState === "hidden") ctx.suspend();
+  if (hidden) ctx.suspend();
   else if (current) ctx.resume();
 });
 
@@ -390,3 +403,148 @@ document.addEventListener("click", (e) => {
   if (!el || el.disabled || el.matches("[data-music-toggle]")) return;
   playSfx("click");
 }, true);
+
+// ==========================================
+// MAIN BACKGROUND SONG + GENERATION PLAYLIST
+// Both stream through plain <audio> elements: the browser decodes a few
+// seconds at a time instead of holding the whole song as raw samples
+// (a decoded buffer of the main loop alone was ~12-27 MB of RAM).
+// ==========================================
+const BG_URL = "./audio/main-bg.webm";
+// The file is 0.25 s of silence, one 70.63 s loop of the song, then a 1 s copy
+// of the loop's start, so jumping back exactly one loop length is seamless.
+const BG_LOOP_START = 0.25;
+const BG_LOOP_SECONDS = 70.63;
+const BG_VOLUME = 0.22;
+let bgAudio = null;
+let bgDucked = false;
+let bgLoopTimer = null;
+let bgFadeTimer = null;
+
+function bgTarget() {
+  return muted || bgDucked ? 0 : BG_VOLUME;
+}
+
+// Wake up just before the loop end and jump back; one timer per loop, no polling
+function scheduleBgLoop() {
+  clearTimeout(bgLoopTimer);
+  if (!bgAudio || bgAudio.paused) return;
+  const end = BG_LOOP_START + BG_LOOP_SECONDS;
+  const wait = (end - bgAudio.currentTime) * 1000 - 30;
+  bgLoopTimer = setTimeout(() => {
+    if (!bgAudio) return;
+    if (bgAudio.currentTime >= end - 0.06) bgAudio.currentTime -= BG_LOOP_SECONDS;
+    scheduleBgLoop();
+  }, Math.max(0, wait));
+}
+
+function updateBgVolume() {
+  if (!bgAudio) return;
+  clearInterval(bgFadeTimer);
+  const target = bgTarget();
+  if (target > 0 && bgAudio.paused && document.visibilityState === "visible") bgAudio.play().catch(() => {});
+  const start = bgAudio.volume;
+  let step = 0;
+  bgFadeTimer = setInterval(() => {
+    step++;
+    bgAudio.volume = Math.max(0, Math.min(1, start + (target - start) * (step / 10)));
+    if (step >= 10) {
+      clearInterval(bgFadeTimer);
+      // Fully faded out: pause so the decoder and audio output go idle
+      if (target === 0) bgAudio.pause();
+    }
+  }, 40);
+}
+
+function duckBg(on) {
+  bgDucked = on;
+  updateBgVolume();
+}
+
+function startBgMusic() {
+  if (bgAudio) return;
+  bgAudio = new Audio(BG_URL);
+  bgAudio.preload = "auto";
+  bgAudio.volume = 0;
+  bgAudio.addEventListener("playing", scheduleBgLoop);
+  bgAudio.addEventListener("seeked", scheduleBgLoop);
+  bgAudio.addEventListener("pause", () => clearTimeout(bgLoopTimer));
+  bgAudio.addEventListener("ended", () => {
+    bgAudio.currentTime = BG_LOOP_START;
+    bgAudio.play().catch(() => {});
+  });
+  bgAudio.addEventListener("loadedmetadata", () => {
+    if (bgAudio.currentTime < BG_LOOP_START) bgAudio.currentTime = BG_LOOP_START;
+  }, { once: true });
+  if (bgTarget() === 0) return;
+  bgAudio.play().then(updateBgVolume).catch(() => {
+    // Autoplay blocked until the user interacts: start on the first gesture
+    const retry = () => {
+      ["pointerdown", "keydown", "touchstart"].forEach((t) => document.removeEventListener(t, retry));
+      if (bgTarget() > 0) bgAudio.play().then(updateBgVolume).catch(() => {});
+    };
+    ["pointerdown", "keydown", "touchstart"].forEach((t) => document.addEventListener(t, retry, { passive: true }));
+  });
+}
+
+// Start the song when the site opens (or on the first tap if autoplay is blocked)
+if (document.readyState === "complete") startBgMusic();
+else window.addEventListener("load", startBgMusic, { once: true });
+
+// One Opus track per generation (audio/gen/gen-N.webm), loudness-matched.
+// Plays the picked gens in order and loops; a single gen just repeats.
+const GEN_VOLUME = 0.5;
+let playlist = null; // { gens, index, audio }
+
+function playGenTrack() {
+  const { gens, index, audio } = playlist;
+  audio.src = `./audio/gen/gen-${gens[index]}.webm`;
+  audio.play().catch(() => {});
+}
+
+export function playGenPlaylist(gens) {
+  const list = [...gens].map(Number).filter((g) => g >= 1 && g <= 9).sort((a, b) => a - b);
+  if (!list.length) return;
+  if (playlist && playlist.gens.join() === list.join()) {
+    playlist.audio.play().catch(() => {});
+    return;
+  }
+  stopMusic(true);
+  duckBg(true);
+  const audio = new Audio();
+  audio.preload = "auto";
+  audio.volume = GEN_VOLUME;
+  audio.muted = muted;
+  audio.loop = list.length === 1;
+  playlist = { gens: list, index: 0, audio };
+  audio.addEventListener("ended", () => {
+    if (!playlist || playlist.audio !== audio) return;
+    playlist.index = (playlist.index + 1) % playlist.gens.length;
+    playGenTrack();
+  });
+  playGenTrack();
+}
+
+function stopPlaylist(immediate = false) {
+  if (!playlist) return;
+  const { audio } = playlist;
+  playlist = null;
+  duckBg(false);
+  // Dropping the src frees the decoder and its buffered audio
+  const release = () => {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  };
+  if (immediate) return release();
+  const start = audio.volume;
+  let step = 0;
+  const fade = setInterval(() => {
+    step++;
+    audio.volume = Math.max(0, start * (1 - step / 8));
+    if (step >= 8) {
+      clearInterval(fade);
+      release();
+    }
+  }, 45);
+}
