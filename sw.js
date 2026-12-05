@@ -1,5 +1,5 @@
 // sw.js
-const SHELL_CACHE = "pokedex-shell-v63";
+const SHELL_CACHE = "pokedex-shell-v64";
 const API_CACHE = "pokedex-api-v1";
 const MAX_API_ENTRIES = 120;
 
@@ -92,7 +92,7 @@ async function refreshShellCache(request, response) {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   // Audio streams with range requests; let the browser handle it directly
-  if (event.request.headers.has("range") || new URL(event.request.url).pathname.includes("/audio/")) return;
+  if (event.request.headers.has("range") || new URL(event.request.url).pathname.match(/\/(audio|narration)\//)) return;
 
   const url = new URL(event.request.url);
 

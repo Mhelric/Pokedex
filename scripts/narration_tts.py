@@ -1,0 +1,44 @@
+"""Generate narrator clips with Kokoro from narration/texts.json.
+
+Run with the Kokoro venv:  ~/kokoro-tts/Scripts/python scripts/narration_tts.py
+Only missing clips are generated. Runs below-normal priority on 2 threads so the
+laptop stays usable. Output: narration/<voice>/<hash>.webm (Opus 32 kbps mono).
+"""
+import json, os, subprocess, sys, ctypes
+from pathlib import Path
+
+if os.name == "nt":
+    ctypes.windll.kernel32.SetPriorityClass(ctypes.windll.kernel32.GetCurrentProcess(), 0x4000)  # BELOW_NORMAL
+import torch
+torch.set_num_threads(int(os.environ.get("NARRATION_THREADS", "2")))
+import numpy as np
+from kokoro import KPipeline
+
+ROOT = Path(__file__).resolve().parent.parent
+VOICES = {"female": "af_heart", "male": "am_puck"}
+texts = json.loads((ROOT / "narration" / "texts.json").read_text(encoding="utf8"))
+
+# Correct pronunciations for "Pokémon" and names Kokoro gets wrong, fed to the
+# model as inline phonemes: [Pikachu](/pˈikəʧˌu/). The on-screen text and the
+# clip hash stay the same; only what the voice reads changes.
+import re
+PRON = json.loads((ROOT / "scripts" / "narration-pronunciations.json").read_text(encoding="utf8"))
+PRON_RE = re.compile(r"(?<![\w’'-])(" + "|".join(re.escape(k) for k in sorted(PRON, key=len, reverse=True)) + r")(?![\w’'-])")
+
+def spoken(text):
+    return PRON_RE.sub(lambda m: f"[{m.group(1)}](/{PRON[m.group(1)]}/)", text)
+pipe = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")
+
+for folder, voice in VOICES.items():
+    out = ROOT / "narration" / folder
+    out.mkdir(parents=True, exist_ok=True)
+    todo = [(h, t) for h, t in texts.items() if not (out / f"{h}.webm").exists()]
+    for i, (h, text) in enumerate(todo, 1):
+        audio = np.concatenate([a.numpy() if hasattr(a, "numpy") else a for _, _, a in pipe(spoken(text), voice=voice, speed=0.95)])
+        pcm = (np.clip(audio, -1, 1) * 32767).astype("<i2").tobytes()
+        tmp = out / f"{h}.tmp.webm"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", "24000", "-ac", "1", "-i", "-",
+                        "-c:a", "libopus", "-b:a", "32k", "-f", "webm", str(tmp)], input=pcm, check=True)
+        tmp.replace(out / f"{h}.webm")
+        if i % 25 == 0 or i == len(todo):
+            print(f"{folder}: {i}/{len(todo)}", flush=True)

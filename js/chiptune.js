@@ -507,11 +507,12 @@ const BG_LOOP_SECONDS = 70.63;
 const BG_VOLUME = 0.22;
 let bgAudio = null;
 let bgDucked = false;
+let voiceDucked = false;
 let bgLoopTimer = null;
 let bgFadeTimer = null;
 
 function bgTarget() {
-  return muted || bgDucked || musicOff ? 0 : BG_VOLUME * musicVol;
+  return muted || bgDucked || musicOff ? 0 : BG_VOLUME * musicVol * (voiceDucked ? 0.35 : 1);
 }
 
 // Wake up just before the loop end and jump back; one timer per loop, no polling
@@ -543,6 +544,12 @@ function updateBgVolume() {
       if (target === 0) bgAudio.pause();
     }
   }, 40);
+}
+
+// Narrator clips: dip the main song while the voice talks
+export function duckForVoice(on) {
+  voiceDucked = on;
+  updateBgVolume();
 }
 
 function duckBg(on) {

@@ -39,7 +39,7 @@ import {
 import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
 import { initQuizHub, openQuizHub } from "./dexrush.js";
-import { playMusic, stopMusic, syncMusicToggles } from "./chiptune.js";
+import { playMusic, stopMusic, syncMusicToggles, duckForVoice } from "./chiptune.js";
 import { escapeHtml } from "./utils.js";
 import { initNativeApkFeatures } from "./native-apk.js";
 import {
@@ -392,14 +392,102 @@ function updateVoiceWaveUI(isSpeaking) {
 // NARRATOR VOICES (2 female, 2 male presets over the device's voices)
 // ==========================================
 const NARRATOR_PRESETS = {
-  nova: { gender: "female", rank: 0, pitch: 1.2, rate: 1.03 },
-  aria: { gender: "female", rank: 1, pitch: 1.0, rate: 0.94 },
-  dex: { gender: "male", rank: 0, pitch: 1.0, rate: 1.0 },
-  rex: { gender: "male", rank: 1, pitch: 0.7, rate: 0.9 },
+  heart: { gender: "female", rank: 0, pitch: 1.05, rate: 0.97 },
+  puck: { gender: "male", rank: 0, pitch: 1.0, rate: 1.0 },
 };
+const NARRATOR_NAMES = { heart: "Heart", puck: "Puck" };
+// Old four-voice settings map onto the two recorded voices
+const LEGACY_VOICES = { nova: "heart", aria: "heart", dex: "puck", rex: "puck" };
 const FEMALE_VOICE_HINTS = /female|samantha|zira|aria|jenny|karen|moira|tessa|victoria|fiona|serena|libby|sonia|natasha|susan|hazel|heera|michelle|emma|ava|allison|joanna|salli|kendra|kimberly|ivy|clara|ana\b/i;
 const MALE_VOICE_HINTS = /\bmale\b|david|mark|guy|ryan|daniel|alex\b|fred|christopher|eric|tom\b|oliver|thomas|aaron|arthur|george|james|matthew|joey|justin|brian|roger|steffan|william|liam/i;
-let narratorVoice = localStorage.getItem("narrator_voice") || "nova";
+let narratorVoice = (() => {
+  const saved = localStorage.getItem("narrator_voice") || "heart";
+  return NARRATOR_PRESETS[saved] ? saved : LEGACY_VOICES[saved] || "heart";
+})();
+
+// Pre-recorded Kokoro clips (scripts/build-narration-texts.mjs + narration_tts.py)
+// keep the voice identical on every device. Each line is looked up by a hash of
+// its exact text; lines without a clip (other games' entries) use device TTS.
+const NARRATION_FOLDERS = { heart: "female", puck: "male" };
+// The APK streams clips from the site instead of bundling ~80 MB of audio
+const NARRATION_BASE = window.Capacitor?.isNativePlatform?.() ? "https://pokedexapp-v1.vercel.app/narration" : "./narration";
+let narrationIndex = null;
+let clipAudio = null;
+let clipToken = 0;
+
+function narrationHash(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, "0");
+}
+
+function loadNarrationIndex() {
+  narrationIndex ||= fetch(`${NARRATION_BASE}/index.json`)
+    .then((r) => (r.ok ? r.json() : []))
+    .then((list) => new Set(list))
+    .catch(() => { narrationIndex = null; return new Set(); });
+  return narrationIndex;
+}
+
+function stopClip() {
+  clipToken++;
+  if (clipAudio) {
+    clipAudio.pause();
+    clipAudio.removeAttribute("src");
+    clipAudio.load(); // release the stream
+    clipAudio = null;
+    duckForVoice(false);
+  }
+}
+
+// Plays the recorded clip; resolves false when there is none so callers fall back
+async function playClip(text, presetKey, { onStart, onEnd } = {}) {
+  const token = ++clipToken;
+  const hash = narrationHash(text);
+  const index = await loadNarrationIndex();
+  if (token !== clipToken) return true; // superseded
+  if (!index.has(hash)) return false;
+  const audio = new Audio(`${NARRATION_BASE}/${NARRATION_FOLDERS[presetKey] || "female"}/${hash}.webm`);
+  clipAudio = audio;
+  const finish = () => {
+    if (clipAudio !== audio) return;
+    clipAudio = null;
+    duckForVoice(false);
+    onEnd?.();
+  };
+  audio.addEventListener("ended", finish);
+  try {
+    await audio.play();
+  } catch {
+    if (clipAudio === audio) { clipAudio = null; duckForVoice(false); }
+    return token !== clipToken; // superseded: don't fall back
+  }
+  if (clipAudio !== audio) return true;
+  duckForVoice(true);
+  onStart?.();
+  audio.addEventListener("error", finish);
+  return true;
+}
+
+// One entry point: recorded clip first, then the device voice
+async function speakLine(text, presetKey, callbacks = {}) {
+  stopNarration();
+  if (await playClip(text, presetKey, callbacks)) return;
+  if (NativeTTS) {
+    nativeSpeak(text, presetKey, callbacks);
+    return;
+  }
+  if (!("speechSynthesis" in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  applyNarratorVoice(u, presetKey);
+  u.onstart = () => callbacks.onStart?.();
+  u.onend = () => callbacks.onEnd?.();
+  u.onerror = () => callbacks.onEnd?.();
+  window.speechSynthesis.speak(u);
+}
 
 function pickVoicesFor(gender) {
   const voices = (window.speechSynthesis?.getVoices() || []).filter((v) => v.lang?.toLowerCase().startsWith("en"));
@@ -482,6 +570,7 @@ function offerVoiceInstall() {
 }
 
 function stopNarration() {
+  stopClip();
   if (NativeTTS) {
     nativeSpeechId++;
     nativeSpeaking = false;
@@ -491,28 +580,16 @@ function stopNarration() {
 }
 
 function isNarrating() {
-  return nativeSpeaking || Boolean(window.speechSynthesis?.speaking);
+  return Boolean(clipAudio) || nativeSpeaking || Boolean(window.speechSynthesis?.speaking);
 }
 
 function previewNarratorVoice(presetKey) {
-  const names = { nova: "Nova", aria: "Aria", dex: "Dex", rex: "Rex" };
-  if (NativeTTS) {
-    nativeSpeak(`Hi, I'm ${names[presetKey] || "your narrator"}. Pikachu. The Mouse Pokémon. Electric type.`, presetKey);
-    return;
-  }
-  if (!("speechSynthesis" in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(`Hi, I'm ${names[presetKey] || "your narrator"}. Pikachu. The Mouse Pokémon. Electric type.`);
-  applyNarratorVoice(u, presetKey);
-  window.speechSynthesis.speak(u);
+  speakLine(`Hi, I'm ${NARRATOR_NAMES[presetKey] || "your narrator"}. Pikachu. The Mouse Pokémon. Electric type.`, presetKey);
 }
 
 function speakPokemonEntry(pokemon, explicitDescription = null) {
   // Guard: Never speak if the detail modal is closed
   if (!modalOverlay || modalOverlay.classList.contains("hidden")) return;
-  if (!NativeTTS && !("speechSynthesis" in window)) return;
-
-  stopNarration();
 
   const descriptionToRead = explicitDescription || getPokemonFlavorText(pokemon, currentModalGame);
   const cleanDescription = (descriptionToRead || "")
@@ -523,22 +600,10 @@ function speakPokemonEntry(pokemon, explicitDescription = null) {
   const typesText = pokemon.types.join(" and ");
   const textToRead = `${pokemon.name}. ${pokemon.genus}. ${typesText} type. ${cleanDescription}`;
 
-  if (NativeTTS) {
-    nativeSpeak(textToRead, narratorVoice, {
-      onStart: () => updateVoiceWaveUI(true),
-      onEnd: () => updateVoiceWaveUI(false),
-    });
-    return;
-  }
-
-  const utterance = new SpeechSynthesisUtterance(textToRead);
-  applyNarratorVoice(utterance, narratorVoice);
-
-  utterance.onstart = () => updateVoiceWaveUI(true);
-  utterance.onend = () => updateVoiceWaveUI(false);
-  utterance.onerror = () => updateVoiceWaveUI(false);
-
-  window.speechSynthesis.speak(utterance);
+  speakLine(textToRead, narratorVoice, {
+    onStart: () => updateVoiceWaveUI(true),
+    onEnd: () => updateVoiceWaveUI(false),
+  });
 }
 
 function playPokemonCryAndSpeak(pokemon, explicitDescription = null) {
