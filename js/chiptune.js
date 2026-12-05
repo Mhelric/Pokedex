@@ -80,6 +80,19 @@ let master = null;
 let noiseBuffer = null;
 let current = null; // { name, step, nextTime, timer }
 let muted = localStorage.getItem(MUTE_KEY) === "1";
+
+// Per-channel volume (0-1) and mute, set from the sliders in Settings
+const readVol = (k) => {
+  const v = parseFloat(localStorage.getItem(k));
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+};
+let musicVol = readVol("music_volume");
+let sfxVol = readVol("sfx_volume");
+let musicOff = localStorage.getItem("music_off") === "1";
+let sfxOff = localStorage.getItem("sfx_off") === "1";
+const MUSIC_LEVEL = 0.55;
+const musicLevel = () => (muted || musicOff ? 0 : MUSIC_LEVEL * musicVol);
+const sfxSilent = () => muted || sfxOff || sfxVol === 0;
 const listeners = new Set();
 
 function ensureContext() {
@@ -192,7 +205,7 @@ export function playMusic(name) {
   if (!TRACKS[name] || !ensureContext()) return;
   if (ctx.state === "suspended") ctx.resume();
   if (current?.name === name) {
-    fadeTo(muted ? 0 : 0.55);
+    fadeTo(musicLevel());
     return;
   }
   stopMusic(true);
@@ -200,7 +213,7 @@ export function playMusic(name) {
   current = { name, step: 0, nextTime: ctx.currentTime + 0.05, timer: null };
   current.timer = setInterval(scheduler, 25);
   scheduler();
-  fadeTo(muted ? 0 : 0.55, 0.6);
+  fadeTo(musicLevel(), 0.6);
 }
 
 export function stopMusic(immediate = false) {
@@ -227,9 +240,9 @@ export function isMusicMuted() {
 export function setMusicMuted(value) {
   muted = Boolean(value);
   localStorage.setItem(MUTE_KEY, muted ? "1" : "0");
-  if (current) fadeTo(muted ? 0 : 0.55, 0.25);
+  if (current) fadeTo(musicLevel(), 0.25);
   updateBgVolume();
-  if (playlist) playlist.audio.muted = muted;
+  updateGenVolume();
   listeners.forEach((fn) => fn(muted));
 }
 
@@ -256,6 +269,7 @@ export function syncMusicToggles() {
     const label = btn.querySelector("[data-music-toggle-label]");
     if (label) label.textContent = muted ? "Music & sounds off" : "Music & sounds on";
   });
+  syncVolumeControls();
 }
 
 document.addEventListener("click", (e) => {
@@ -266,6 +280,81 @@ document.addEventListener("click", (e) => {
   setMusicMuted(!muted);
   syncMusicToggles();
 }, true);
+
+// ---- Settings: volume sliders + instant mute buttons ----
+export function setChannelVolume(kind, value) {
+  const v = Math.min(1, Math.max(0, value));
+  if (kind === "music") {
+    musicVol = v;
+    localStorage.setItem("music_volume", String(v));
+    if (current) fadeTo(musicLevel(), 0.08);
+    updateGenVolume();
+    updateBgVolume();
+  } else {
+    sfxVol = v;
+    localStorage.setItem("sfx_volume", String(v));
+    if (sfxGain) sfxGain.gain.value = 0.9 * v;
+  }
+}
+
+export function setChannelOff(kind, off) {
+  if (kind === "music") {
+    musicOff = off;
+    localStorage.setItem("music_off", off ? "1" : "0");
+  } else {
+    sfxOff = off;
+    localStorage.setItem("sfx_off", off ? "1" : "0");
+  }
+  // Turning a channel back on also lifts the in-game "all sound off" switch
+  if (!off && muted) setMusicMuted(false);
+  if (current) fadeTo(musicLevel(), 0.2);
+  updateGenVolume();
+  updateBgVolume();
+  syncMusicToggles();
+}
+
+function syncVolumeControls() {
+  [["music", musicVol, musicOff], ["sfx", sfxVol, sfxOff]].forEach(([kind, vol, off]) => {
+    const slider = document.getElementById(`${kind}-volume`);
+    if (slider && document.activeElement !== slider) slider.value = String(Math.round(vol * 100));
+    const silent = muted || off || vol === 0;
+    if (slider) slider.closest(".volume-row")?.classList.toggle("is-muted", silent);
+    const btn = document.querySelector(`[data-vol-mute="${kind}"]`);
+    if (!btn) return;
+    const name = kind === "music" ? "music" : "sound effects";
+    btn.setAttribute("aria-pressed", String(silent));
+    btn.setAttribute("aria-label", silent ? `Unmute ${name}` : `Mute ${name}`);
+    btn.title = btn.getAttribute("aria-label");
+    const icon = btn.querySelector("i");
+    if (icon) icon.className = `fa-solid ${silent ? "fa-volume-xmark" : vol < 0.5 ? "fa-volume-low" : "fa-volume-high"}`;
+  });
+}
+
+document.addEventListener("input", (e) => {
+  const m = e.target.id?.match(/^(music|sfx)-volume$/);
+  if (!m) return;
+  const kind = m[1];
+  const v = Number(e.target.value) / 100;
+  setChannelVolume(kind, v);
+  // Dragging the slider up un-mutes that channel
+  if (v > 0 && (kind === "music" ? musicOff : sfxOff)) setChannelOff(kind, false);
+  else if (v > 0 && muted) setMusicMuted(false);
+  syncMusicToggles();
+});
+document.addEventListener("change", (e) => {
+  if (e.target.id === "sfx-volume") playSfx("click");
+});
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest?.("[data-vol-mute]");
+  if (!btn) return;
+  const kind = btn.dataset.volMute;
+  const vol = kind === "music" ? musicVol : sfxVol;
+  const silent = muted || (kind === "music" ? musicOff : sfxOff) || vol === 0;
+  if (silent && vol === 0) setChannelVolume(kind, 0.5);
+  setChannelOff(kind, !silent);
+});
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncVolumeControls, { once: true });
+else syncVolumeControls();
 
 // Pause when the app goes to the background
 document.addEventListener("visibilitychange", () => {
@@ -292,7 +381,7 @@ function ensureSfx() {
   if (ctx.state === "suspended") ctx.resume();
   if (!sfxGain) {
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = 0.9;
+    sfxGain.gain.value = 0.9 * sfxVol;
     sfxGain.connect(ctx.destination);
   }
   return true;
@@ -391,7 +480,7 @@ if (document.readyState === "complete") scheduleAudioWarmUp();
 else window.addEventListener("load", scheduleAudioWarmUp, { once: true });
 
 export function playSfx(name) {
-  if (muted || !SFX[name] || !ensureSfx()) return;
+  if (sfxSilent() || !SFX[name] || !ensureSfx()) return;
   SFX[name]();
   scheduleIdleSuspend();
 }
@@ -422,7 +511,7 @@ let bgLoopTimer = null;
 let bgFadeTimer = null;
 
 function bgTarget() {
-  return muted || bgDucked ? 0 : BG_VOLUME;
+  return muted || bgDucked || musicOff ? 0 : BG_VOLUME * musicVol;
 }
 
 // Wake up just before the loop end and jump back; one timer per loop, no polling
@@ -493,13 +582,80 @@ else window.addEventListener("load", startBgMusic, { once: true });
 
 // One Opus track per generation (audio/gen/gen-N.webm), loudness-matched.
 // Plays the picked gens in order and loops; a single gen just repeats.
+// Gapless: each file's leading/trailing silence is skipped, and the next
+// track (or the same one again) is started a moment before the current one
+// ends and crossfaded in, so there is never a silent gap at the loop point.
 const GEN_VOLUME = 0.5;
-let playlist = null; // { gens, index, audio }
+const GEN_XFADE = 0.6; // seconds
+// [music starts, music ends] in seconds, measured with ffmpeg silencedetect
+const GEN_WINDOW = {
+  1: [0, 85.65], 2: [0.13, 131.66], 3: [0.49, 86.67], 4: [0.4, 75.38], 5: [0.68, 179.4],
+  6: [0.15, 85.27], 7: [0.17, 300.0], 8: [0.32, 299.9], 9: [0.16, 299.98],
+};
+let playlist = null; // { gens, index, audio, fading: Set<Audio> }
 
-function playGenTrack() {
-  const { gens, index, audio } = playlist;
-  audio.src = `./audio/gen/gen-${gens[index]}.webm`;
+const genLevel = () => (musicOff ? 0 : GEN_VOLUME * musicVol);
+
+function releaseAudio(audio) {
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+}
+
+function fadeAudio(audio, from, to, seconds, done) {
+  const steps = Math.max(1, Math.round((seconds * 1000) / 40));
+  let step = 0;
+  audio.volume = from;
+  const t = setInterval(() => {
+    step++;
+    audio.volume = Math.max(0, Math.min(1, from + (to - from) * (step / steps)));
+    if (step >= steps) {
+      clearInterval(t);
+      done?.();
+    }
+  }, 40);
+  return t;
+}
+
+function startGenTrack(fadeIn) {
+  const pl = playlist;
+  const gen = pl.gens[pl.index];
+  const [start, end] = GEN_WINDOW[gen] || [0, Infinity];
+  const audio = new Audio(`./audio/gen/gen-${gen}.webm`);
+  audio.preload = "auto";
+  audio.muted = muted;
+  audio.volume = fadeIn ? 0 : genLevel();
+  let handedOff = false;
+  audio.addEventListener("loadedmetadata", () => {
+    if (audio.currentTime < start) audio.currentTime = start;
+  }, { once: true });
+  const handOff = () => {
+    if (handedOff || playlist !== pl || pl.audio !== audio) return;
+    handedOff = true;
+    pl.index = (pl.index + 1) % pl.gens.length;
+    pl.fading.add(audio);
+    fadeAudio(audio, audio.volume, 0, GEN_XFADE, () => {
+      pl.fading.delete(audio);
+      releaseAudio(audio);
+    });
+    startGenTrack(true);
+  };
+  audio.addEventListener("timeupdate", () => {
+    const stop = Math.min(end, audio.duration || Infinity);
+    if (audio.currentTime >= stop - GEN_XFADE - 0.25) handOff();
+  });
+  // Safety net if timeupdate was throttled (e.g. background tab)
+  audio.addEventListener("ended", handOff);
+  pl.audio = audio;
   audio.play().catch(() => {});
+  if (fadeIn) fadeAudio(audio, 0, genLevel(), GEN_XFADE);
+}
+
+function updateGenVolume() {
+  if (!playlist) return;
+  playlist.audio.muted = muted;
+  playlist.fading.forEach((a) => (a.muted = muted));
+  playlist.audio.volume = genLevel();
 }
 
 export function playGenPlaylist(gens) {
@@ -511,40 +667,16 @@ export function playGenPlaylist(gens) {
   }
   stopMusic(true);
   duckBg(true);
-  const audio = new Audio();
-  audio.preload = "auto";
-  audio.volume = GEN_VOLUME;
-  audio.muted = muted;
-  audio.loop = list.length === 1;
-  playlist = { gens: list, index: 0, audio };
-  audio.addEventListener("ended", () => {
-    if (!playlist || playlist.audio !== audio) return;
-    playlist.index = (playlist.index + 1) % playlist.gens.length;
-    playGenTrack();
-  });
-  playGenTrack();
+  playlist = { gens: list, index: 0, audio: null, fading: new Set() };
+  startGenTrack(false);
 }
 
 function stopPlaylist(immediate = false) {
   if (!playlist) return;
-  const { audio } = playlist;
+  const { audio, fading } = playlist;
   playlist = null;
   duckBg(false);
-  // Dropping the src frees the decoder and its buffered audio
-  const release = () => {
-    audio.pause();
-    audio.removeAttribute("src");
-    audio.load();
-  };
-  if (immediate) return release();
-  const start = audio.volume;
-  let step = 0;
-  const fade = setInterval(() => {
-    step++;
-    audio.volume = Math.max(0, start * (1 - step / 8));
-    if (step >= 8) {
-      clearInterval(fade);
-      release();
-    }
-  }, 45);
+  fading.forEach(releaseAudio);
+  if (immediate) return releaseAudio(audio);
+  fadeAudio(audio, audio.volume, 0, 0.36, () => releaseAudio(audio));
 }

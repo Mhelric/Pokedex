@@ -837,3 +837,61 @@
   cursor: pointer;
 }
 .settings-sound-btn.muted i { opacity: 0.55; }
+
+/* Settings: volume sliders with an instant mute button on the right */
+.volume-row {
+  display: grid;
+  grid-template-columns: minmax(96px, auto) 1fr 40px;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+.volume-row + .volume-row { margin-top: 8px; }
+.volume-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+.volume-label i { color: #ef5350; width: 1em; text-align: center; }
+.volume-slider {
+  width: 100%;
+  accent-color: #ef5350;
+  cursor: pointer;
+  margin: 0;
+}
+.volume-mute-btn {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f172a;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.volume-mute-btn:hover { background: #f1f5f9; }
+.volume-mute-btn:focus-visible { outline: 2px solid #ef5350; outline-offset: 2px; }
+.volume-row.is-muted .volume-mute-btn { color: #ef5350; }
+.volume-row.is-muted .volume-slider { opacity: 0.45; }
+
+[data-theme="classic-dark"] .volume-row,
+[data-theme="classic-dark"] .volume-mute-btn { background: var(--dark-surface-elevated); border-color: var(--dark-border); color: var(--dark-text); }
+[data-theme="classic-dark"] .volume-label { color: var(--dark-text); }
+[data-theme="retro-gb"] .volume-row,
+[data-theme="retro-gb"] .volume-mute-btn { background: var(--gb-light); border: 2px solid var(--gb-darkest); color: var(--gb-darkest); border-radius: 6px; }
+[data-theme="retro-gb"] .volume-label,
+[data-theme="retro-gb"] .volume-label i { color: var(--gb-darkest); }
+[data-theme="retro-gb"] .volume-slider { accent-color: var(--gb-darkest); }
+[data-theme="bloom"] .volume-row,
+[data-theme="bloom"] .volume-mute-btn { background: var(--bloom-surface-soft); border: 1.5px solid var(--bloom-border); color: var(--bloom-text); }
+[data-theme="bloom"] .volume-label { color: var(--bloom-text); }

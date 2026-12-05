@@ -21,11 +21,11 @@
     <meta name="twitter:title" content="Pokédex — Retro PokéDex Explorer" />
     <meta name="twitter:description" content="Explore Pokémon generations with dynamic stats, evolution chains, audio cries, animated sprites and retro themes." />
     <meta name="twitter:image" content="https://pokedexapp-v1.vercel.app/og-image.png" />
-    <link rel="stylesheet" href="styles/main.css?v=26" />
-    <link rel="stylesheet" href="styles/retro-ui.css?v=26" />
-    <link rel="stylesheet" href="styles/themes.css?v=26" />
-    <link rel="stylesheet" href="styles/animations.css?v=26" />
-    <link rel="stylesheet" href="styles/quiz.css?v=26">
+    <link rel="stylesheet" href="styles/main.css?v=27" />
+    <link rel="stylesheet" href="styles/retro-ui.css?v=27" />
+    <link rel="stylesheet" href="styles/themes.css?v=27" />
+    <link rel="stylesheet" href="styles/animations.css?v=27" />
+    <link rel="stylesheet" href="styles/quiz.css?v=27">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,10 +38,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
     <!-- Standard Browser Tab Favicon -->
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=26" />
-    <link rel="icon" type="image/x-icon" href="favicon.ico?v=26" />
-    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=26" />
-    <link rel="apple-touch-icon" href="icons/pokedex-icon-192.png?v=26" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=27" />
+    <link rel="icon" type="image/x-icon" href="favicon.ico?v=27" />
+    <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=27" />
+    <link rel="apple-touch-icon" href="icons/pokedex-icon-192.png?v=27" />
 
 </head>
 <body>
@@ -105,64 +105,108 @@
                 <!-- Sound -->
                 <div class="settings-section">
                     <span class="settings-label">Sound</span>
-                    <button type="button" class="settings-action-btn settings-sound-btn" data-music-toggle aria-pressed="true" aria-label="Turn sound off">
-                        <i class="fa-solid fa-music" aria-hidden="true"></i>
-                        <div class="settings-action-text">
-                            <strong data-music-toggle-label>Music &amp; sounds on</strong>
-                            <span>Tap to mute all music and sound effects</span>
-                        </div>
-                    </button>
+                    <div class="volume-row">
+                        <label class="volume-label" for="music-volume"><i class="fa-solid fa-music" aria-hidden="true"></i>Music</label>
+                        <input type="range" id="music-volume" class="volume-slider" min="0" max="100" step="1" value="100" aria-label="Music volume" />
+                        <button type="button" class="volume-mute-btn" data-vol-mute="music" aria-pressed="false" aria-label="Mute music" title="Mute music">
+                            <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="volume-row">
+                        <label class="volume-label" for="sfx-volume"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i>Sound Effects</label>
+                        <input type="range" id="sfx-volume" class="volume-slider" min="0" max="100" step="1" value="100" aria-label="Sound Effects volume" />
+                        <button type="button" class="volume-mute-btn" data-vol-mute="sfx" aria-pressed="false" aria-label="Mute sound effects" title="Mute sound effects">
+                            <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </div>
 
-                <!-- Credits & Legal Disclaimer -->
-                <div class="settings-section settings-accordion settings-legal-section">
-                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-legal-panel">
-                        <span class="settings-label">Credits &amp; Legal Disclaimer</span>
+                <!-- Theme -->
+                <div class="settings-section settings-accordion">
+                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-theme-panel">
+                        <span class="settings-label">Theme / UI Style</span>
                         <i class="fa-solid fa-chevron-down settings-accordion-arrow" aria-hidden="true"></i>
                     </button>
-                    <div id="settings-legal-panel" class="settings-accordion-panel">
+                    <div id="settings-theme-panel" class="settings-accordion-panel">
                         <div class="settings-accordion-inner">
-                            <div class="settings-legal-card">
-                                <div class="settings-credits-brand">
-                                    <img src="favicon.svg?v=26" alt="Pokédex App Logo" class="settings-credits-logo" />
-                                    <div class="settings-credits-brand-info">
-                                        <span class="settings-credits-app-title">Pokédex</span>
-                                        <span class="settings-credits-app-sub">Retro PokéDex Explorer</span>
-                                    </div>
-                                </div>
-                                <p class="legal-notice">
-                            <strong>Unofficial Fan Project:</strong> This application is a free, non-commercial, educational Pokédex built by fans. It is <strong>not affiliated with, endorsed, sponsored, or approved by</strong> Nintendo, Creatures Inc., GAME FREAK inc., or The Pokémon Company.
-                        </p>
-                        <p class="legal-trademarks">
-                            Pokémon and all related character names, sprites, artwork, and audio cries are trademarks and copyrights of &copy; Nintendo / Creatures Inc. / GAME FREAK inc. All rights belong to their respective owners; no infringement is intended.
-                        </p>
-                        <div class="legal-credits-list">
-                            <div class="legal-credit-row">
-                                <span class="credit-role">Created By</span>
-                                <span class="credit-value">
-                                    <a href="https://github.com/Mhelric" target="_blank" rel="noopener noreferrer">Mhelric</a>
-                                </span>
-                            </div>
-                            <div class="legal-credit-row">
-                                <span class="credit-role">Data &amp; Sprites</span>
-                                <span class="credit-value">
-                                    <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokéAPI</a> &amp; <a href="https://github.com/PokeAPI/sprites" target="_blank" rel="noopener noreferrer">PokeAPI Sprites</a>
-                                </span>
-                            </div>
-                            <div class="legal-credit-row">
-                                <span class="credit-role">Icons &amp; Fonts</span>
-                                <span class="credit-value">Font Awesome &amp; Plus Jakarta Sans</span>
-                            </div>
-                            <div class="legal-credit-row">
-                                <span class="credit-role">Visual Scanner</span>
-                                <span class="credit-value">Google Lens via SerpApi</span>
-                            </div>
-                            <div class="legal-credit-row">
-                                <span class="credit-role">Source License</span>
-                                <span class="credit-value">Open-Source Educational (MIT)</span>
+                            <div class="settings-radio-group" id="theme-radio-group">
+                                <label class="settings-radio-pill">
+                                    <input type="radio" name="app-ui-theme" value="default" id="theme-opt-default">
+                                    <span>Classic Pokédex (Default)</span>
+                                </label>
+                                <label class="settings-radio-pill">
+                                    <input type="radio" name="app-ui-theme" value="classic-dark" id="theme-opt-classic-dark">
+                                    <span>Classic Dark</span>
+                                </label>
+                                <label class="settings-radio-pill">
+                                    <input type="radio" name="app-ui-theme" value="retro-gb" id="theme-opt-retro-gb">
+                                    <span>Game Boy Retro</span>
+                                </label>
+                                <label class="settings-radio-pill">
+                                    <input type="radio" name="app-ui-theme" value="bloom" id="theme-opt-bloom">
+                                    <span>Bloom (Floral Pastel)</span>
+                                </label>
                             </div>
                         </div>
+                    </div>
+                </div>
+                <!-- Sprite Display Mode -->
+                <div class="settings-section settings-accordion">
+                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-sprite-panel">
+                        <span class="settings-label">Sprite Display Mode</span>
+                        <i class="fa-solid fa-chevron-down settings-accordion-arrow" aria-hidden="true"></i>
+                    </button>
+                    <div id="settings-sprite-panel" class="settings-accordion-panel">
+                        <div class="settings-accordion-inner">
+                            <div class="settings-radio-group">
+                                <label class="settings-radio-pill">
+                                    <input type="radio" name="display-sprite-mode" value="artwork" id="mode-artwork">
+                                    <span>Official Artwork</span>
+                                </label>
+                                <label class="settings-radio-pill">
+                                    <input type="radio" name="display-sprite-mode" value="animated" id="mode-animated">
+                                    <span>3D / Animated</span>
+                                </label>
+                                <label class="settings-radio-pill">
+                                    <input type="radio" name="display-sprite-mode" value="pixel" id="mode-pixel">
+                                    <span>Pixel Sprites</span>
+                                </label>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Narrator Voice -->
+                <div class="settings-section settings-accordion">
+                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-voice-panel">
+                        <span class="settings-label">Narrator Voice</span>
+                        <i class="fa-solid fa-chevron-down settings-accordion-arrow" aria-hidden="true"></i>
+                    </button>
+                    <div id="settings-voice-panel" class="settings-accordion-panel">
+                        <div class="settings-accordion-inner">
+                            <div class="settings-radio-group voice-radio-group" id="voice-radio-group">
+                                <label class="settings-radio-pill voice-pill">
+                                    <input type="radio" name="narrator-voice" value="nova">
+                                    <span class="voice-pill-text"><strong>Nova</strong><small>Female, bright</small></span>
+                                    <button type="button" class="voice-preview-btn" data-voice="nova" aria-label="Preview Nova"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
+                                </label>
+                                <label class="settings-radio-pill voice-pill">
+                                    <input type="radio" name="narrator-voice" value="aria">
+                                    <span class="voice-pill-text"><strong>Aria</strong><small>Female, calm</small></span>
+                                    <button type="button" class="voice-preview-btn" data-voice="aria" aria-label="Preview Aria"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
+                                </label>
+                                <label class="settings-radio-pill voice-pill">
+                                    <input type="radio" name="narrator-voice" value="dex">
+                                    <span class="voice-pill-text"><strong>Dex</strong><small>Male, classic narrator</small></span>
+                                    <button type="button" class="voice-preview-btn" data-voice="dex" aria-label="Preview Dex"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
+                                </label>
+                                <label class="settings-radio-pill voice-pill">
+                                    <input type="radio" name="narrator-voice" value="rex">
+                                    <span class="voice-pill-text"><strong>Rex</strong><small>Male, deep</small></span>
+                                    <button type="button" class="voice-preview-btn" data-voice="rex" aria-label="Preview Rex"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
+                                </label>
+                            </div>
+                            <p class="voice-note">Uses your device's built-in voices, so the exact sound varies by device.</p>
                         </div>
                     </div>
                 </div>
@@ -205,93 +249,59 @@
                     </button>
                 </div>
 
-                <div class="settings-section settings-accordion">
-                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-sprite-panel">
-                        <span class="settings-label">Sprite Display Mode</span>
+                <!-- Credits & Legal Disclaimer -->
+                <div class="settings-section settings-accordion settings-legal-section">
+                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-legal-panel">
+                        <span class="settings-label">Credits &amp; Legal Disclaimer</span>
                         <i class="fa-solid fa-chevron-down settings-accordion-arrow" aria-hidden="true"></i>
                     </button>
-                    <div id="settings-sprite-panel" class="settings-accordion-panel">
+                    <div id="settings-legal-panel" class="settings-accordion-panel">
                         <div class="settings-accordion-inner">
-                            <div class="settings-radio-group">
-                                <label class="settings-radio-pill">
-                                    <input type="radio" name="display-sprite-mode" value="artwork" id="mode-artwork">
-                                    <span>Official Artwork</span>
-                                </label>
-                                <label class="settings-radio-pill">
-                                    <input type="radio" name="display-sprite-mode" value="animated" id="mode-animated">
-                                    <span>3D / Animated</span>
-                                </label>
-                                <label class="settings-radio-pill">
-                                    <input type="radio" name="display-sprite-mode" value="pixel" id="mode-pixel">
-                                    <span>Pixel Sprites</span>
-                                </label>
+                            <div class="settings-legal-card">
+                                <div class="settings-credits-brand">
+                                    <img src="favicon.svg?v=27" alt="Pokédex App Logo" class="settings-credits-logo" />
+                                    <div class="settings-credits-brand-info">
+                                        <span class="settings-credits-app-title">Pokédex</span>
+                                        <span class="settings-credits-app-sub">Retro PokéDex Explorer</span>
+                                    </div>
+                                </div>
+                                <p class="legal-notice">
+                            <strong>Unofficial Fan Project:</strong> This application is a free, non-commercial, educational Pokédex built by fans. It is <strong>not affiliated with, endorsed, sponsored, or approved by</strong> Nintendo, Creatures Inc., GAME FREAK inc., or The Pokémon Company.
+                        </p>
+                        <p class="legal-trademarks">
+                            Pokémon and all related character names, sprites, artwork, and audio cries are trademarks and copyrights of &copy; Nintendo / Creatures Inc. / GAME FREAK inc. All rights belong to their respective owners; no infringement is intended.
+                        </p>
+                        <div class="legal-credits-list">
+                            <div class="legal-credit-row">
+                                <span class="credit-role">Created By</span>
+                                <span class="credit-value">
+                                    <a href="https://github.com/Mhelric" target="_blank" rel="noopener noreferrer">Mhelric</a>
+                                </span>
+                            </div>
+                            <div class="legal-credit-row">
+                                <span class="credit-role">Data &amp; Sprites</span>
+                                <span class="credit-value">
+                                    <a href="https://pokeapi.co/" target="_blank" rel="noopener noreferrer">PokéAPI</a> &amp; <a href="https://github.com/PokeAPI/sprites" target="_blank" rel="noopener noreferrer">PokeAPI Sprites</a>
+                                </span>
+                            </div>
+                            <div class="legal-credit-row">
+                                <span class="credit-role">Icons &amp; Fonts</span>
+                                <span class="credit-value">Font Awesome &amp; Plus Jakarta Sans</span>
+                            </div>
+                            <div class="legal-credit-row">
+                                <span class="credit-role">Visual Scanner</span>
+                                <span class="credit-value">Google Lens via SerpApi</span>
+                            </div>
+                            <div class="legal-credit-row">
+                                <span class="credit-role">Source License</span>
+                                <span class="credit-value">Open-Source Educational (MIT)</span>
+                            </div>
+                        </div>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="settings-section settings-accordion">
-                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-voice-panel">
-                        <span class="settings-label">Narrator Voice</span>
-                        <i class="fa-solid fa-chevron-down settings-accordion-arrow" aria-hidden="true"></i>
-                    </button>
-                    <div id="settings-voice-panel" class="settings-accordion-panel">
-                        <div class="settings-accordion-inner">
-                            <div class="settings-radio-group voice-radio-group" id="voice-radio-group">
-                                <label class="settings-radio-pill voice-pill">
-                                    <input type="radio" name="narrator-voice" value="nova">
-                                    <span class="voice-pill-text"><strong>Nova</strong><small>Female, bright</small></span>
-                                    <button type="button" class="voice-preview-btn" data-voice="nova" aria-label="Preview Nova"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
-                                </label>
-                                <label class="settings-radio-pill voice-pill">
-                                    <input type="radio" name="narrator-voice" value="aria">
-                                    <span class="voice-pill-text"><strong>Aria</strong><small>Female, calm</small></span>
-                                    <button type="button" class="voice-preview-btn" data-voice="aria" aria-label="Preview Aria"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
-                                </label>
-                                <label class="settings-radio-pill voice-pill">
-                                    <input type="radio" name="narrator-voice" value="dex">
-                                    <span class="voice-pill-text"><strong>Dex</strong><small>Male, classic narrator</small></span>
-                                    <button type="button" class="voice-preview-btn" data-voice="dex" aria-label="Preview Dex"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
-                                </label>
-                                <label class="settings-radio-pill voice-pill">
-                                    <input type="radio" name="narrator-voice" value="rex">
-                                    <span class="voice-pill-text"><strong>Rex</strong><small>Male, deep</small></span>
-                                    <button type="button" class="voice-preview-btn" data-voice="rex" aria-label="Preview Rex"><i class="fa-solid fa-play" aria-hidden="true"></i></button>
-                                </label>
-                            </div>
-                            <p class="voice-note">Uses your device's built-in voices, so the exact sound varies by device.</p>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="settings-section settings-accordion">
-                    <button type="button" class="settings-accordion-trigger" aria-expanded="false" aria-controls="settings-theme-panel">
-                        <span class="settings-label">Theme / UI Style</span>
-                        <i class="fa-solid fa-chevron-down settings-accordion-arrow" aria-hidden="true"></i>
-                    </button>
-                    <div id="settings-theme-panel" class="settings-accordion-panel">
-                        <div class="settings-accordion-inner">
-                            <div class="settings-radio-group" id="theme-radio-group">
-                                <label class="settings-radio-pill">
-                                    <input type="radio" name="app-ui-theme" value="default" id="theme-opt-default">
-                                    <span>Classic Pokédex (Default)</span>
-                                </label>
-                                <label class="settings-radio-pill">
-                                    <input type="radio" name="app-ui-theme" value="classic-dark" id="theme-opt-classic-dark">
-                                    <span>Classic Dark</span>
-                                </label>
-                                <label class="settings-radio-pill">
-                                    <input type="radio" name="app-ui-theme" value="retro-gb" id="theme-opt-retro-gb">
-                                    <span>Game Boy Retro</span>
-                                </label>
-                                <label class="settings-radio-pill">
-                                    <input type="radio" name="app-ui-theme" value="bloom" id="theme-opt-bloom">
-                                    <span>Bloom (Floral Pastel)</span>
-                                </label>
-                            </div>
-                        </div>
-                    </div>
-                </div>
             </div>
         </div>
 
@@ -732,7 +742,7 @@
         </div>
     </nav>
 
-    <script type="module" src="js/app.js?v=26"></script>
+    <script type="module" src="js/app.js?v=27"></script>
     <!-- Before </body> -->
     <script>
     if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {
