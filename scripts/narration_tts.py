@@ -29,7 +29,10 @@ def spoken(text):
     return PRON_RE.sub(lambda m: f"[{m.group(1)}](/{PRON[m.group(1)]}/)", text)
 pipe = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")
 
+ONLY = os.environ.get("NARRATION_VOICE")  # run one voice per process to use more cores
 for folder, voice in VOICES.items():
+    if ONLY and ONLY != folder:
+        continue
     out = ROOT / "narration" / folder
     out.mkdir(parents=True, exist_ok=True)
     todo = [(h, t) for h, t in texts.items() if not (out / f"{h}.webm").exists()]
