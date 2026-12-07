@@ -199,7 +199,7 @@ function renderChooser() {
         <span class="qh-choice-art qh-art-battle">${sprite(6)}<span class="qh-vs">VS</span>${sprite(9)}</span>
         <span class="qh-choice-text">
           <strong>Battle Sim</strong>
-          <small>Pick a Pokémon and battle a random opponent, one on one.</small>
+          <small>Quick battles, Gym Leaders, Elite Four and Champions from every game.</small>
         </span>
         <span class="qh-choice-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
       </button>

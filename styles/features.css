@@ -674,9 +674,35 @@
 .qh-choice-battle .qh-choice-art { background-color: #fef3c7; }
 [data-theme="classic-dark"] .qh-choice-battle .qh-choice-art { background-color: #422006; }
 .qh-art-battle { gap: 2px; }
-.qh-art-battle .px-sprite { width: 80px; height: 80px; }
-.qh-art-battle .px-sprite:last-child { transform: scaleX(-1); }
-.qh-vs { font-weight: 900; font-size: 0.9rem; color: var(--qh-accent); letter-spacing: 1px; }
+/* Battle Sim card: the two Pokémon start apart in shadow; on hover they light
+   up, charge at each other and the VS pops, like Dex Rush's reveal */
+.qh-choice-battle .qh-art-battle .px-sprite {
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  filter: brightness(0);
+  opacity: 0.8;
+  transform: translateX(-6px);
+  transition: filter 0.25s ease, opacity 0.25s ease, transform 0.35s cubic-bezier(0.34, 1.7, 0.5, 1);
+}
+.qh-choice-battle .qh-art-battle .px-sprite:last-child { transform: scaleX(-1) translateX(-6px); }
+.qh-vs {
+  font-weight: 900;
+  font-size: 0.9rem;
+  color: var(--qh-accent);
+  letter-spacing: 1px;
+  transform: scale(0.8);
+  transition: transform 0.35s cubic-bezier(0.34, 1.7, 0.5, 1) 0.1s;
+}
+.qh-choice-battle:hover .qh-art-battle .px-sprite,
+.qh-choice-battle:focus-visible .qh-art-battle .px-sprite { filter: none; opacity: 1; transform: translateX(6px); }
+.qh-choice-battle:hover .qh-art-battle .px-sprite:last-child,
+.qh-choice-battle:focus-visible .qh-art-battle .px-sprite:last-child { transform: scaleX(-1) translateX(6px); transition-delay: 0.08s; }
+.qh-choice-battle:hover .qh-vs,
+.qh-choice-battle:focus-visible .qh-vs { transform: scale(1.35); }
+@media (max-width: 560px) {
+  .qh-choice-battle .qh-art-battle .px-sprite { width: 38px; height: 38px; }
+}
 .qh-choice:nth-child(3) { animation-delay: 0.12s; }
 
 .bs-root { color: var(--qh-ink); }
