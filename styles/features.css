@@ -880,16 +880,16 @@
   position: absolute;
   left: 71%;
   top: 56%;
-  height: min(46%, 150px);
-  transform: translate(-50%, -96%);
+  height: min(66%, 230px);
+  transform: translate(-50%, -90%);
   image-rendering: pixelated;
   z-index: 1;
   pointer-events: none;
   transition: transform 0.35s ease-in, opacity 0.3s ease-in;
 }
 .bs-intro.bs-vs-trainer .bs-trainer { animation: bsTrainerIn 0.8s 0.25s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
-@keyframes bsTrainerIn { from { transform: translate(-50%, -96%) translateX(-420px); filter: brightness(0.15); } 70% { filter: brightness(0.15); } }
-.bs-trainer.leave { transform: translate(-50%, -96%) translateX(260px); opacity: 0; }
+@keyframes bsTrainerIn { from { transform: translate(-50%, -90%) translateX(-420px); filter: brightness(0.15); } 70% { filter: brightness(0.15); } }
+.bs-trainer.leave { transform: translate(-50%, -90%) translateX(260px); opacity: 0; }
 .bs-field:not(.bs-intro) .bs-trainer { display: none; }
 
 /* Party balls in the HUD */

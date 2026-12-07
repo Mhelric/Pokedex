@@ -34,6 +34,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Compute release version
         run: |
@@ -93,7 +95,12 @@ jobs:
 
       - name: Build release notes from git log
         run: |
-          NOTES=$(git log -n 5 --pretty=format:"- %s")
+          # Every commit since the previous release, so one build carries the
+          # whole batch of updates instead of only the latest commit
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' HEAD 2>/dev/null || true)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="-n 10 HEAD"; fi
+          NOTES=$(git log $RANGE --no-merges --pretty=format:"- %s" | sed -E 's/^- [a-z]+(\([^)]*\))?: /- /' | head -n 12)
+          [ -z "$NOTES" ] && NOTES="- Maintenance update"
           {
             echo "RELEASE_NOTES<<EOF"
             echo "$NOTES"

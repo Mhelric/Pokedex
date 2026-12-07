@@ -3,9 +3,11 @@ const FALLBACK_VERSION = {
   apkUrl: "https://github.com/Mhelric/Pokedex/releases/latest/download/Pokedex.apk",
   publishedAt: "2026-12-03",
   notes: [
-    "Capacitor Android APK with safe-area and notification bar protection",
-    "Silky bouncy UI animations, inline SVG icons, and resilient sprite loading",
-    "Offline-ready app shell, PC Storage Box, Team Synergy, and Quiz Mini-Game",
+    "Battle Sim: Gym Leaders, Elite Four, Champions and rivals from 12 games, 6v6 with switching",
+    "Team builds with level, ability, item and moves, plus pick any Pokémon to battle",
+    "Gen 3-style pixel sprites at true relative size, pixel HP bars and trainers on the field",
+    "Team planner, favourites scrapbook and a refreshed Games hub with hover effects",
+    "Bottom nav hides while playing for a full-screen game view",
   ],
 };
 
