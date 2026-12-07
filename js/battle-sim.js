@@ -188,7 +188,7 @@ function spriteImg(p, kind, cls, hidden = false) {
 // Crop each sprite to its visible pixels, then scale it (pixelated) so it
 // fills its own box on the field without spilling past the field edges or
 // over the HUDs. The feet then sit right on the platform.
-const SPRITE_BOX = { foe: [0.42, 0.5], me: [0.5, 0.62] }; // share of field [w, h]
+const SPRITE_BOX = { foe: [0.4, 0.54], me: [0.48, 0.82] }; // share of field [w, h]
 function cropSprite(img) {
   const w = img.naturalWidth;
   const h = img.naturalHeight;
@@ -226,13 +226,18 @@ function sizeSprite(img) {
   const [bw, bh] = SPRITE_BOX[img.classList.contains("bs-mon-me") ? "me" : "foe"];
   const fw = field.clientWidth * bw;
   const fh = field.clientHeight * bh;
-  // Whole or half steps keep the pixels even
-  const scale = Math.max(1, Math.floor(Math.min(fw / cw, fh / ch, 4) * 2) / 2);
-  img.style.width = `${cw * scale}px`;
-  img.style.height = `${ch * scale}px`;
+  // One scale per side, taken from the full (uncropped) sprite canvas, so the
+  // art keeps its true relative size: a Pikachu stays small, a Wailord fills
+  // the box. Big ones are still capped to the box so nothing spills out.
+  const canvas = Number(img.dataset.nw) || 96;
+  const base = Math.min(fw, fh) / canvas;
+  const scale = Math.max(1, Math.min(base, fw / cw, fh / ch));
+  img.style.width = `${Math.round(cw * scale)}px`;
+  img.style.height = `${Math.round(ch * scale)}px`;
 }
 function fitSprite(img) {
   if (img.dataset.cw) return sizeSprite(img);
+  img.dataset.nw = Math.max(img.naturalWidth, img.naturalHeight);
   try {
     const crop = cropSprite(img);
     if (crop) {
