@@ -6,6 +6,7 @@
 import { escapeHtml } from "./utils.js";
 import { playGenPlaylist, stopMusic, musicToggleHtml, playSfx } from "./chiptune.js";
 import { mountBattle, stopBattle } from "./battle-sim.js";
+import { mountCatch, stopCatch } from "./catch-sim.js";
 
 const GENS = [
   { gen: 1, region: "Kanto", start: 1, end: 151 },
@@ -169,6 +170,7 @@ const setPlaying = (on) => document.body.classList.toggle("game-playing", on);
 function renderChooser() {
   pauseRun();
   stopBattle();
+  stopCatch();
   setPlaying(false);
   body().innerHTML = `
     <header class="qh-head">
@@ -200,6 +202,14 @@ function renderChooser() {
         <span class="qh-choice-text">
           <strong>Battle Sim</strong>
           <small>Quick battles, Gym Leaders, Elite Four and Champions from every game.</small>
+        </span>
+        <span class="qh-choice-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+      </button>
+      <button type="button" class="qh-choice qh-choice-catch" data-action="catch">
+        <span class="qh-choice-art qh-art-catch">${sprite(150)}<img class="qh-catch-ball" src="https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items/ultra-ball.png" alt="" loading="lazy" decoding="async" /></span>
+        <span class="qh-choice-text">
+          <strong>Catching Sim</strong>
+          <small>Practise catching any wild Pokémon with every ball, status and setting.</small>
         </span>
         <span class="qh-choice-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
       </button>
@@ -586,6 +596,10 @@ function onHubClick(e) {
       setPlaying(true);
       mountBattle(body());
       break;
+    case "catch":
+      setPlaying(true);
+      mountCatch(body());
+      break;
     case "all-gens":
       state.gens = new Set(GENS.map((g) => g.gen));
       renderSetup();
@@ -638,6 +652,7 @@ export function closeQuizHub() {
   if (!root) return;
   pauseRun();
   stopBattle();
+  stopCatch();
   clearTimeout(state.pendingMatch?.timer);
   root.classList.add("hidden");
   document.body.classList.remove("quiz-hub-open");

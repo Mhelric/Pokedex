@@ -189,7 +189,7 @@ function spriteImg(p, kind, cls, hidden = false) {
 // fills its own box on the field without spilling past the field edges or
 // over the HUDs. The feet then sit right on the platform.
 const SPRITE_BOX = { foe: [0.4, 0.54], me: [0.48, 0.82] }; // share of field [w, h]
-function cropSprite(img) {
+export function cropSprite(img) {
   const w = img.naturalWidth;
   const h = img.naturalHeight;
   const c = document.createElement("canvas");
@@ -251,11 +251,17 @@ function fitSprite(img) {
   img.dataset.ch = img.naturalHeight;
   sizeSprite(img);
 }
-let resizeBound = false;
+// The field grows to fill the screen, so re-fit sprites whenever its size
+// changes (window resize, panel growing or shrinking, rotation)
+let fieldObserver = null;
+let observedField = null;
 function watchSprites() {
-  if (!resizeBound) {
-    resizeBound = true;
-    window.addEventListener("resize", () => root?.querySelectorAll(".bs-mon[data-cw]").forEach(sizeSprite), { passive: true });
+  const field = root?.querySelector(".bs-field");
+  if (field && field !== observedField && "ResizeObserver" in window) {
+    fieldObserver ??= new ResizeObserver(() => root?.querySelectorAll(".bs-mon[data-cw]").forEach(sizeSprite));
+    fieldObserver.disconnect();
+    fieldObserver.observe(field);
+    observedField = field;
   }
   root?.querySelectorAll(".bs-mon").forEach((img) => {
     img.addEventListener("load", () => fitSprite(img));

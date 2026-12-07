@@ -1,13 +1,13 @@
 const FALLBACK_VERSION = {
   version: "1.0.0",
   apkUrl: "https://github.com/Mhelric/Pokedex/releases/latest/download/Pokedex.apk",
-  publishedAt: "2026-12-03",
+  publishedAt: "2026-12-08",
   notes: [
-    "Battle Sim: Gym Leaders, Elite Four, Champions and rivals from 12 games, 6v6 with switching",
-    "Team builds with level, ability, item and moves, plus pick any Pokémon to battle",
-    "Gen 3-style pixel sprites at true relative size, pixel HP bars and trainers on the field",
-    "Team planner, favourites scrapbook and a refreshed Games hub with hover effects",
-    "Bottom nav hides while playing for a full-screen game view",
+    "New Catching Sim: practise catching any wild Pokémon with 21 Poké Balls and live catch odds",
+    "Set level, HP, status, place, time of day, catch formula (Gen 3 to 9) and more",
+    "Weaken with False Swipe, Spore, Thunder Wave and more, then watch every shake",
+    "Battle Sim now fills the screen with no scrolling, and battle text can't be selected",
+    "Trainers stand on the field and Pokémon show at their true relative size",
   ],
 };
 
