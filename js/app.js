@@ -40,6 +40,7 @@ import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam 
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
 import { initQuizHub, openQuizHub, closeQuizHub } from "./dexrush.js";
 import { renderTeamInsights, renderTeamSlots, initTeamPlanner } from "./team-plan.js";
+import { openBuildEditor, isBuildEditorOpen, closeBuildEditor } from "./team-builds.js";
 import { initFavBook } from "./fav-book.js";
 import { findGameOption, gameColorStyle } from "./game-versions.js";
 import { playMusic, stopMusic, syncMusicToggles, duckForVoice, playSfx } from "./chiptune.js";
@@ -2358,6 +2359,7 @@ function screenElement(name) {
 function leaveScreen(name) {
   switch (name) {
     case "team":
+      closeBuildEditor();
       teamModal?.classList.add("hidden");
       break;
     case "favs":
@@ -2445,6 +2447,9 @@ function navigateTo(name) {
   if (name !== "dex") abortBackgroundOperations();
   document.body.classList.toggle("screen-open", name !== "dex");
   document.body.dataset.screen = name;
+  // No bottom nav while playing Who's That (the Games hub handles its own games)
+  if (name === "whos") document.body.classList.add("game-playing");
+  else if (name !== "games") document.body.classList.remove("game-playing");
   // The skipped grid can lose its scroll offset; put the user back where they were
   if (name === "dex" && gridContainer) gridContainer.scrollTop = dexScrollTop;
   enterScreen(name);
@@ -2529,6 +2534,13 @@ if (teamGrid) {
       const pokemonId = Number(removeBtn.dataset.id);
       removeFromTeam(pokemonId);
       updateTeamUI();
+      return;
+    }
+
+    const buildBtn = e.target.closest("[data-build]");
+    if (buildBtn) {
+      e.stopPropagation();
+      openBuildEditor(Number(buildBtn.dataset.build), { onSaved: () => updateTeamUI() });
       return;
     }
 
@@ -2801,6 +2813,10 @@ function applyTheme(themeName) {
 }
 
 function dismissTopmostOverlay() {
+  if (isBuildEditorOpen()) {
+    closeBuildEditor();
+    return true;
+  }
   if (currentScreen === "favs" && favBook?.dismiss()) return true;
   if (teamPlanner?.isShareOpen()) {
     teamPlanner.closeShare();

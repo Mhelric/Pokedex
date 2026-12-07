@@ -1,24 +1,27 @@
 // ==========================================
-// BATTLE SIM (demo)
-// One-on-one, level 50, four moves each. Real base stats and the real type
-// chart; moves are a small hand-made set per type so no move data has to
-// be downloaded. Simplified damage formula, speed order, priority, crits.
+// BATTLE SIM
+// Quick battles (one-on-one with any Pokémon) and trainer battles: Gym
+// Leaders, Elite Four, Champions and rivals from every main game, six-on-six
+// with switching. Real base stats and the real type chart; moves are a small
+// hand-made set per type so no move data has to be downloaded. Simplified
+// damage formula with levels, speed order, priority and crits.
+// Trainer rosters live in data/trainers.json (scripts/build-trainers.py),
+// fetched only when the trainer screens open.
 // ==========================================
 
-import { fetchPokemonSummary, typeEffectiveness, toShowdownSpriteSlug } from "./api.js";
+import { fetchPokemonSummary, typeEffectiveness, fetchFullPokedexDirectory, normalizeSearchString, MAX_POKEMON_ID } from "./api.js";
 import { getTeamIds } from "./team.js";
 import { SUGGESTION_POOL } from "./team-plan.js";
 import { escapeHtml } from "./utils.js";
 import { typeIcon } from "./icons.js";
 import { playSfx, playGenPlaylist, stopMusic, sfxLevel } from "./chiptune.js";
+import { getBuild, loadMoveTable, moveFromTable, itemById, DEFAULT_LEVEL } from "./team-builds.js";
 
 const SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
 const still = (id) => `${SPRITES}/${id}.png`;
 const stillBack = (id) => `${SPRITES}/back/${id}.png`;
-// Black/White animated pixel sprites exist for #1-649
-const BW_ANIM = `${SPRITES}/versions/generation-v/black-white/animated`;
-const animated = (id, back) => (id >= 1 && id <= 649 ? `${BW_ANIM}${back ? "/back" : ""}/${id}.gif` : null);
 const CRIES = "https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/latest";
+const TRAINER_SPRITES = "https://play.pokemonshowdown.com/sprites/trainers";
 
 // [physical, special] per type: [name, power, accuracy]
 const MOVES = {
@@ -41,19 +44,26 @@ const MOVES = {
   steel: [["Iron Head", 80, 100], ["Flash Cannon", 80, 100]],
   fairy: [["Play Rough", 90, 90], ["Moonblast", 95, 100]],
 };
-const DEMO_PACE = 0.6;
+// Damage multipliers that stretch fights to a few turns per Pokémon
+const PACE = { quick: 0.6, trainer: 0.8 };
 const COVERAGE_ORDER = ["ground", "ice", "fighting", "dark", "rock", "fairy", "electric", "psychic"];
 const STARTERS = [25, 6, 9, 3, 448, 94, 445, 282];
+const GEN_MAX_ID = [0, 151, 251, 386, 493, 649, 721, 809, 905, 1025];
+const PARTY_MAX = 6;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const cap = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
-function statAt50(base, isHp) {
-  const core = Math.floor(((2 * base + 31) * 50) / 100);
-  return isHp ? core + 60 : core + 5;
+function statAt(base, level, isHp) {
+  const core = Math.floor(((2 * base + 31) * level) / 100);
+  return isHp ? core + level + 10 : core + 5;
 }
 
-function buildFighter(p) {
+const abilityName = (raw) => String(raw || "").split("-").map(cap).join(" ");
+
+// build: optional Team build { ability, item, moves: [showdown ids] }
+function buildFighter(p, level = 50, build = null) {
   const s = p.stats || {};
   const physical = (s.attack || 0) >= (s.spAtk || 0);
   const cat = physical ? 0 : 1;
@@ -61,7 +71,8 @@ function buildFighter(p) {
     const [name, power, acc] = MOVES[type][c];
     return { name, type, power, acc, physical: c === 0, priority: 0 };
   };
-  const types = p.types || ["normal"];
+  const types = (p.types || ["normal"]).filter((t) => MOVES[t]);
+  if (!types.length) types.push("normal");
   const moves = [pick(types[0])];
   if (types[1]) moves.push(pick(types[1]));
   else moves.push(pick(types[0], 1 - cat));
@@ -72,34 +83,78 @@ function buildFighter(p) {
       ? { name: "Quick Attack", type: "normal", power: 40, acc: 100, physical: true, priority: 1 }
       : { name: "Swift", type: "normal", power: 60, acc: 101, physical: false, priority: 0 }
   );
-  const maxHp = statAt50(s.hp || 50, true);
+  const custom = (build?.moves || []).map((id) => moveFromTable(id)).filter((m) => m && MOVES[m.type]);
+  const maxHp = statAt(s.hp || 50, level, true);
   return {
     p,
     name: p.name,
+    level,
     types,
-    moves,
+    moves: custom.length ? custom : moves,
+    ability: build?.ability || p.abilities?.[0]?.rawName || null,
+    item: build?.item || null,
+    atkMul: 1,
+    speMul: 1,
     maxHp,
     hp: maxHp,
-    atk: statAt50(s.attack || 50),
-    def: statAt50(s.defense || 50),
-    spa: statAt50(s.spAtk || 50),
-    spd: statAt50(s.spDef || 50),
-    spe: statAt50(s.speed || 50),
+    atk: statAt(s.attack || 50, level),
+    def: statAt(s.defense || 50, level),
+    spa: statAt(s.spAtk || 50, level),
+    spd: statAt(s.spDef || 50, level),
+    spe: statAt(s.speed || 50, level),
   };
 }
 
+// Abilities that block a move type outright (heal: absorbs it for 25% HP)
+const IMMUNE = {
+  levitate: { type: "ground" },
+  "flash-fire": { type: "fire" },
+  "water-absorb": { type: "water", heal: true },
+  "storm-drain": { type: "water", heal: true },
+  "dry-skin": { type: "water", heal: true },
+  "volt-absorb": { type: "electric", heal: true },
+  "lightning-rod": { type: "electric" },
+  "motor-drive": { type: "electric" },
+  "sap-sipper": { type: "grass" },
+};
+const PINCH = { blaze: "fire", torrent: "water", overgrow: "grass", swarm: "bug" };
+
 function damage(att, def, move, { roll = Math.random(), critRoll = Math.random() } = {}) {
+  const block = IMMUNE[def.ability];
+  if (block && block.type === move.type) return { dmg: 0, eff: 0, crit: false, immune: block };
   const eff = typeEffectiveness(move.type, def.types);
   if (eff === 0) return { dmg: 0, eff, crit: false };
-  const A = move.physical ? att.atk : att.spa;
-  const D = move.physical ? def.def : def.spd;
+  let A = move.physical ? att.atk * att.atkMul : att.spa;
+  let D = move.physical ? def.def : def.spd;
+  if (move.physical && (att.ability === "huge-power" || att.ability === "pure-power")) A *= 2;
+  if (move.physical && att.ability === "hustle") A *= 1.5;
+  if (!move.physical && def.item === "assault-vest") D *= 1.5;
+  let power = move.power;
+  if (att.ability === "technician" && power <= 60) power *= 1.5;
   const crit = critRoll < 1 / 16;
-  const stab = att.types.includes(move.type) ? 1.5 : 1;
-  const base = Math.floor((Math.floor((22 * move.power * A) / D) / 50) + 2);
-  // DEMO_PACE stretches fights to a few turns instead of frequent one-hit KOs
-  const dmg = Math.max(1, Math.floor(base * stab * eff * (crit ? 1.5 : 1) * (0.85 + roll * 0.15) * DEMO_PACE));
+  const stab = att.types.includes(move.type) ? (att.ability === "adaptability" ? 2 : 1.5) : 1;
+  let mod = 1;
+  if (PINCH[att.ability] === move.type && att.hp <= att.maxHp / 3) mod *= 1.5;
+  if (att.ability === "tough-claws" && move.physical) mod *= 1.3;
+  if (att.ability === "sheer-force") mod *= 1.3;
+  if (att.ability === "iron-fist" && /punch/i.test(move.name)) mod *= 1.2;
+  const item = itemById(att.item);
+  if (att.item === "life-orb") mod *= 1.3;
+  if (att.item === "choice-band" && move.physical) mod *= 1.5;
+  if (att.item === "choice-specs" && !move.physical) mod *= 1.5;
+  if (att.item === "muscle-band" && move.physical) mod *= 1.1;
+  if (att.item === "wise-glasses" && !move.physical) mod *= 1.1;
+  if (att.item === "expert-belt" && eff > 1) mod *= 1.2;
+  if (item?.boost === move.type) mod *= 1.2;
+  if (def.ability === "thick-fat" && (move.type === "fire" || move.type === "ice")) mod *= 0.5;
+  if (def.ability === "multiscale" && def.hp === def.maxHp) mod *= 0.5;
+  const lv = Math.floor((2 * att.level) / 5) + 2;
+  const base = Math.floor(Math.floor((lv * power * A) / D) / 50) + 2;
+  const pace = PACE[battle?.mode] || PACE.quick;
+  const dmg = Math.max(1, Math.floor(base * stab * eff * mod * (crit ? 1.5 : 1) * (0.85 + roll * 0.15) * pace));
   return { dmg, eff, crit };
 }
+const speedOf = (f) => f.spe * f.speMul * (f.item === "choice-scarf" ? 1.5 : 1);
 function expected(att, def, m) {
   return damage(att, def, m, { roll: 0.5, critRoll: 1 }).dmg * (Math.min(100, m.acc) / 100);
 }
@@ -119,52 +174,88 @@ export function stopBattle() {
   root = null;
 }
 
-// One sprite style per battle, never mixed:
-//  - "3d": Showdown's animated 3D model renders, used when BOTH Pokémon have
-//    one (Gen 1-8; Showdown's Gen 9 entries are 2D art, so those battles use 2D)
-//  - "2d": animated pixel sprites (Black/White for #1-649, Showdown's BW-style
-//    for later ones), falling back to the still pixel sprite
-// Sprites are drawn at a fixed multiple of their natural size so proportions
-// stay real. The site-wide image error handler walks data-fallbacks.
-const SHOWDOWN = "https://play.pokemonshowdown.com/sprites";
-const LAST_3D_SPECIES = 905;
-const slugOf = (p) => toShowdownSpriteSlug(p.rawName || p.name);
-const url3d = (p, back) => `${SHOWDOWN}/ani${back ? "-back" : ""}/${slugOf(p)}.gif`;
-
-function chain2d(p, back) {
-  const id = p.id;
-  return [
-    animated(id, back),
-    `${SPRITES}/other/showdown/${back ? "back/" : ""}${id}.gif`,
-    back ? stillBack(id) : null,
-    still(id),
-  ].filter(Boolean);
-}
-
-function preload(src, ms = 5000) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const t = setTimeout(() => resolve(false), ms);
-    img.dataset.fallbackDone = "1"; // keep the site-wide fallback handler out of this probe
-    img.onload = () => { clearTimeout(t); resolve(true); };
-    img.onerror = () => { clearTimeout(t); resolve(false); };
-    img.src = src;
-  });
-}
-
-async function chooseSpriteStyle(me, foe) {
-  const has3d = (p) => (p.speciesId || p.id) <= LAST_3D_SPECIES && slugOf(p);
-  if (!has3d(me) || !has3d(foe)) return "2d";
-  const [a, b] = await Promise.all([preload(url3d(me, true)), preload(url3d(foe, false))]);
-  return a && b ? "3d" : "2d";
-}
-
-function spriteImg(p, kind, cls, style) {
+// Still pixel sprites for every generation, Gen 3 style: no idle motion
+// (back view for yours, falling back to the front one). The site-wide image
+// error handler walks data-fallbacks. `hidden` keeps it invisible until it is
+// sent out of its Poké Ball.
+function spriteImg(p, kind, cls, hidden = false) {
   const back = kind === "back";
-  const chain = style === "3d" ? [url3d(p, back), back ? stillBack(p.id) : null, still(p.id)].filter(Boolean) : chain2d(p, back);
-  const [first, ...rest] = chain;
-  return `<span class="bs-body"><img class="${cls}" src="${first}" data-fallbacks="${escapeHtml(rest.join("|"))}" alt="" decoding="async" draggable="false"
-    onload="this.style.setProperty('--nw',this.naturalWidth);this.parentNode.classList.toggle('bs-still',!this.src.endsWith('.gif'))" /></span>`;
+  const id = p.id;
+  const [first, ...rest] = [back ? stillBack(id) : null, still(id)].filter(Boolean);
+  return `<span class="bs-body${hidden ? " bs-out" : ""}"><img class="${cls}" src="${first}" data-fallbacks="${escapeHtml(rest.join("|"))}" alt="" decoding="async" draggable="false" crossorigin="anonymous" /></span>`;
+}
+
+// Crop each sprite to its visible pixels, then scale it (pixelated) so it
+// fills its own box on the field without spilling past the field edges or
+// over the HUDs. The feet then sit right on the platform.
+const SPRITE_BOX = { foe: [0.42, 0.5], me: [0.5, 0.62] }; // share of field [w, h]
+function cropSprite(img) {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.drawImage(img, 0, 0);
+  const data = g.getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (data[(y * w + x) * 4 + 3] > 16) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  }
+  if (x1 < 0) return null;
+  const cw = x1 - x0 + 1;
+  const ch = y1 - y0 + 1;
+  const out = document.createElement("canvas");
+  out.width = cw;
+  out.height = ch;
+  out.getContext("2d").drawImage(c, x0, y0, cw, ch, 0, 0, cw, ch);
+  return { url: out.toDataURL(), cw, ch };
+}
+function sizeSprite(img) {
+  const field = root?.querySelector(".bs-field");
+  const cw = Number(img.dataset.cw);
+  const ch = Number(img.dataset.ch);
+  if (!field || !cw || !ch) return;
+  const [bw, bh] = SPRITE_BOX[img.classList.contains("bs-mon-me") ? "me" : "foe"];
+  const fw = field.clientWidth * bw;
+  const fh = field.clientHeight * bh;
+  // Whole or half steps keep the pixels even
+  const scale = Math.max(1, Math.floor(Math.min(fw / cw, fh / ch, 4) * 2) / 2);
+  img.style.width = `${cw * scale}px`;
+  img.style.height = `${ch * scale}px`;
+}
+function fitSprite(img) {
+  if (img.dataset.cw) return sizeSprite(img);
+  try {
+    const crop = cropSprite(img);
+    if (crop) {
+      img.dataset.cw = crop.cw;
+      img.dataset.ch = crop.ch;
+      img.src = crop.url; // fires load again; the dataset check above then only sizes it
+      return;
+    }
+  } catch {}
+  img.dataset.cw = img.naturalWidth;
+  img.dataset.ch = img.naturalHeight;
+  sizeSprite(img);
+}
+let resizeBound = false;
+function watchSprites() {
+  if (!resizeBound) {
+    resizeBound = true;
+    window.addEventListener("resize", () => root?.querySelectorAll(".bs-mon[data-cw]").forEach(sizeSprite), { passive: true });
+  }
+  root?.querySelectorAll(".bs-mon").forEach((img) => {
+    img.addEventListener("load", () => fitSprite(img));
+    if (img.complete && img.naturalWidth) fitSprite(img);
+  });
 }
 
 function playCry(id, rate = 1) {
@@ -184,85 +275,462 @@ function hpClass(f) {
   return r > 0.5 ? "hp-high" : r > 0.2 ? "hp-mid" : "hp-low";
 }
 
-// ---------- screens ----------
-function renderPick() {
-  const teamIds = getTeamIds();
-  const ids = [...new Set([...teamIds, ...STARTERS])].slice(0, 14);
-  root.innerHTML = `
-    <header class="qh-head">
-      <button type="button" class="qh-back" data-action="chooser" aria-label="Back"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-      <div>
-        <span class="qh-kicker">Battle Sim</span>
-        <h2 class="qh-title">Choose your Pokémon</h2>
-      </div>
-    </header>
-    ${teamIds.length ? `<p class="bs-hint">Your team is first in the list.</p>` : ""}
-    <div class="bs-pick-grid">
-      ${ids
-        .map((id) => `<button type="button" class="bs-pick ${teamIds.includes(id) ? "bs-pick-team" : ""}" data-bs-pick="${id}" aria-label="Pokémon #${id}">
-          <img src="${still(id)}" alt="" loading="lazy" decoding="async" />
-          <span class="bs-pick-name" data-bs-name="${id}">#${id}</span>
-        </button>`)
-        .join("")}
-    </div>
-    <p class="bs-hint">A random opponent is drawn when the battle starts. Level 50, four moves each.</p>`;
-  // Fill names in lazily (they come from the summary cache / API)
-  ids.forEach(async (id) => {
+// ---------- trainer data + progress ----------
+let trainerData = null;
+async function loadTrainers() {
+  if (!trainerData) {
+    const res = await fetch(new URL("../data/trainers.json", import.meta.url));
+    if (!res.ok) throw new Error("trainers");
+    trainerData = await res.json();
+  }
+  return trainerData;
+}
+const gameById = (id) => trainerData?.games.find((g) => g.id === id);
+
+const PROGRESS_KEY = "pokedex_battle_progress";
+function readProgress() {
+  try {
+    return JSON.parse(localStorage.getItem(PROGRESS_KEY)) || {};
+  } catch {
+    return {};
+  }
+}
+function isBeaten(gameId, key) {
+  return (readProgress()[gameId] || []).includes(key);
+}
+function markBeaten(gameId, key) {
+  const all = readProgress();
+  const set = new Set(all[gameId] || []);
+  set.add(key);
+  all[gameId] = [...set];
+  try {
+    localStorage.setItem(PROGRESS_KEY, JSON.stringify(all));
+  } catch {}
+}
+const gameTotal = (g) => g.groups.reduce((n, gr) => n + gr.trainers.length, 0);
+const gameBeaten = (g) => (readProgress()[g.id] || []).length;
+
+function trainerSpriteChain(slug, gen) {
+  return [gen <= 5 ? `${TRAINER_SPRITES}/${slug}-gen${gen}.png` : null, `${TRAINER_SPRITES}/${slug}.png`].filter(Boolean);
+}
+function trainerImg(slug, gen, cls) {
+  const [first, ...rest] = trainerSpriteChain(slug, gen);
+  return `<img class="${cls}" src="${first}" data-fallbacks="${escapeHtml(rest.join("|"))}" alt="" decoding="async" draggable="false" />`;
+}
+const trainerLabel = (t) => (t.title ? `${t.title} ${t.name}` : t.name);
+const aceLevel = (team) => Math.max(...team.map(([, lv]) => lv));
+
+// Route trainers: a trainer class plus a few Pokémon of its types from that
+// game's generation, at a level picked from the game's gym range
+const TRAINER_CLASSES = [
+  { title: "Youngster", sprite: "youngster-gen4", types: ["normal", "bug", "poison", "flying"] },
+  { title: "Lass", sprite: "lass-gen4", types: ["normal", "fairy", "grass"] },
+  { title: "Bug Catcher", sprite: "bugcatcher", types: ["bug"] },
+  { title: "Hiker", sprite: "hiker-gen4", types: ["rock", "ground"] },
+  { title: "Swimmer", sprite: "swimmer-gen4", types: ["water"] },
+  { title: "Fisherman", sprite: "fisherman-gen4", types: ["water"] },
+  { title: "Psychic", sprite: "psychic-gen4", types: ["psychic"] },
+  { title: "Black Belt", sprite: "blackbelt-gen4", types: ["fighting"] },
+  { title: "Bird Keeper", sprite: "birdkeeper-gen3", types: ["flying"] },
+  { title: "Ace Trainer", sprite: "acetrainer-gen4", types: null },
+];
+const FIRST_NAMES = ["Joey", "Ben", "Calvin", "Dana", "Robin", "Gina", "Leo", "Mira", "Kai", "Tess", "Owen", "Ivy", "Nico", "Rex", "Lana", "Abe", "Jun", "Rosa"];
+
+async function makeRouteTrainer(game) {
+  const cls = pickOne(TRAINER_CLASSES);
+  const gymLevels = (game.groups.find((g) => g.kind === "gym")?.trainers || []).map((t) => aceLevel(t.team));
+  const level = Math.max(5, pickOne(gymLevels.length ? gymLevels : [30]) + Math.floor(Math.random() * 5) - 3);
+  const size = cls.types ? 2 + Math.floor(Math.random() * 3) : 3 + Math.floor(Math.random() * 3);
+  const maxId = GEN_MAX_ID[game.gen] || MAX_POKEMON_ID;
+  const team = [];
+  for (let tries = 0; tries < 80 && team.length < size; tries++) {
+    const id = 1 + Math.floor(Math.random() * maxId);
+    if (team.some(([x]) => x === id)) continue;
+    let p;
     try {
-      const p = await fetchPokemonSummary(id);
-      const el = root?.querySelector(`[data-bs-name="${id}"]`);
-      if (el) {
-        el.textContent = p.name;
-        el.closest(".bs-pick")?.setAttribute("aria-label", p.name);
-      }
-    } catch {}
-  });
+      p = await fetchPokemonSummary(id);
+    } catch {
+      continue;
+    }
+    if (cls.types && !p.types?.some((t) => cls.types.includes(t))) continue;
+    team.push([id, Math.max(2, level - Math.floor(Math.random() * 3))]);
+  }
+  if (!team.length) team.push([pickOne(SUGGESTION_POOL).id, level]);
+  return { name: pickOne(FIRST_NAMES), title: cls.title, sprite: cls.sprite, team, key: null, route: true };
 }
 
-async function startBattle(playerId, foeId = null) {
+// ---------- screens ----------
+// Home → Quick battle (pick any Pokémon) or Trainer battles (game → trainer →
+// choose up to six Pokémon → battle)
+let directory = null; // [{ id, name, key }] for every species
+let pickQuery = "";
+let pickMode = "quick"; // "quick": a tap starts a battle; "party": a tap adds to the party
+let party = []; // ids picked for a trainer battle
+let pending = null; // { game, trainer } chosen on the game screen
+let ownLevels = false; // trainer battles: use Team build levels instead of matching the trainer
+
+async function loadDirectory() {
+  if (directory?.length) return directory;
+  try {
+    const list = await fetchFullPokedexDirectory();
+    directory = list
+      .filter((d) => d.id >= 1 && d.id <= MAX_POKEMON_ID)
+      .map((d) => ({ id: d.id, name: d.displayName || d.name, key: normalizeSearchString(d.displayName || d.name) }));
+  } catch {
+    directory = [];
+  }
+  return directory;
+}
+
+const nameOf = (id) => directory?.find((d) => d.id === id)?.name || `#${id}`;
+
+function head(kicker, title, back) {
+  return `<header class="qh-head">
+      <button type="button" class="qh-back" ${back} aria-label="Back"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+      <div><span class="qh-kicker">${escapeHtml(kicker)}</span><h2 class="qh-title">${escapeHtml(title)}</h2></div>
+    </header>`;
+}
+
+function renderHome() {
+  token++;
+  battle = null;
+  busy = false;
+  root.innerHTML = `
+    ${head("Games", "Battle Sim", 'data-action="chooser"')}
+    <div class="bs-modes">
+      <button type="button" class="bs-mode" data-bs-nav="quick">
+        <span class="bs-mode-art">${trainerImg("youngster-gen4", 4, "bs-mode-img")}</span>
+        <span class="bs-mode-text"><strong>Quick battle</strong><span>One on one with any Pokémon against a random wild Pokémon.</span></span>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="bs-mode" data-bs-nav="games">
+        <span class="bs-mode-art">${trainerImg("cynthia", 6, "bs-mode-img")}</span>
+        <span class="bs-mode-text"><strong>Trainer battles</strong><span>Gym Leaders, Elite Four, Champions and rivals from every main game.</span></span>
+        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>`;
+}
+
+function pickCard(id, isTeam = false) {
+  const picked = pickMode === "party" && party.includes(id);
+  return `<button type="button" class="bs-pick${isTeam ? " bs-pick-team" : ""}${picked ? " bs-picked" : ""}" data-bs-pick="${id}" aria-label="${escapeHtml(nameOf(id))}"${pickMode === "party" ? ` aria-pressed="${picked}"` : ""}>
+    <img src="${still(id)}" alt="" loading="lazy" decoding="async" />
+    <span class="bs-pick-name">${escapeHtml(nameOf(id))}</span>
+    <span class="bs-pick-num">#${String(id).padStart(4, "0")}</span>
+  </button>`;
+}
+
+function renderPickList() {
+  const box = root?.querySelector(".bs-pick-list");
+  if (!box) return;
+  const q = normalizeSearchString(pickQuery);
+  if (q) {
+    const num = /^\d+$/.test(q) ? Number(q) : null;
+    const hits = (directory || [])
+      .filter((d) => (num ? String(d.id).startsWith(String(num)) : d.key.includes(q)))
+      .sort((x, y) => (num ? (x.id === num ? -1 : y.id === num ? 1 : x.id - y.id) : (y.key.startsWith(q) - x.key.startsWith(q)) || x.id - y.id))
+      .slice(0, 36);
+    box.innerHTML = hits.length
+      ? `<div class="bs-pick-grid">${hits.map((d) => pickCard(d.id)).join("")}</div>`
+      : `<p class="bs-hint bs-empty">No Pokémon called “${escapeHtml(pickQuery.trim())}”.</p>`;
+    return;
+  }
+  const teamIds = getTeamIds();
+  const quick = STARTERS.filter((id) => !teamIds.includes(id));
+  box.innerHTML = `
+    ${teamIds.length ? `<h3 class="bs-sec">Your team</h3><div class="bs-pick-grid">${teamIds.map((id) => pickCard(id, true)).join("")}</div>` : ""}
+    <h3 class="bs-sec">Quick picks</h3>
+    <div class="bs-pick-grid">${quick.map((id) => pickCard(id)).join("")}</div>`;
+}
+
+function searchRow() {
+  return `<div class="bs-search-row">
+      <label class="bs-search">
+        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+        <input type="search" data-bs-search placeholder="Search any Pokémon or #" autocomplete="off" spellcheck="false" aria-label="Search any Pokémon" value="${escapeHtml(pickQuery)}" />
+      </label>
+      <button type="button" class="qh-ghost bs-random" data-bs-random aria-label="Random Pokémon"><i class="fa-solid fa-shuffle" aria-hidden="true"></i><span>Random</span></button>
+    </div>`;
+}
+
+async function renderPick() {
+  token++;
+  battle = null;
+  pickMode = "quick";
+  root.innerHTML = `
+    ${head("Quick battle", "Choose your Pokémon", 'data-bs-nav="home"')}
+    ${searchRow()}
+    <div class="bs-pick-list"><p class="bs-hint">Loading Pokémon…</p></div>
+    <p class="bs-hint">A random wild Pokémon appears when the battle starts. Level 50, four moves each.</p>`;
+  await loadDirectory();
+  renderPickList();
+}
+
+async function renderGames() {
+  token++;
+  battle = null;
+  root.innerHTML = `${head("Battle Sim", "Trainer battles", 'data-bs-nav="home"')}<div class="bs-loading"><span class="bs-ball"></span><p>Loading trainers…</p></div>`;
+  try {
+    await loadTrainers();
+  } catch {
+    root.innerHTML = `${head("Battle Sim", "Trainer battles", 'data-bs-nav="home"')}<div class="bs-loading"><p>Couldn't load the trainers. Check your connection.</p><button type="button" class="qh-primary" data-bs-nav="games">Try again</button></div>`;
+    return;
+  }
+  const cards = trainerData.games
+    .map((g) => {
+      const done = gameBeaten(g);
+      const total = gameTotal(g);
+      const champ = g.groups.find((gr) => gr.kind === "champion")?.trainers[0];
+      return `<button type="button" class="bs-game" data-bs-nav="game:${g.id}" style="--game:${g.color}">
+        <span class="bs-game-art">${champ ? trainerImg(champ.sprite, g.gen, "bs-game-img") : ""}</span>
+        <span class="bs-game-text">
+          <strong>${escapeHtml(g.name)}</strong>
+          <span>${escapeHtml(g.region)} · Gen ${g.gen}</span>
+          <span class="bs-game-bar" aria-label="${done} of ${total} trainers beaten"><i style="width:${(done / total) * 100}%"></i></span>
+        </span>
+        <span class="bs-game-count">${done}/${total}</span>
+      </button>`;
+    })
+    .join("");
+  root.innerHTML = `${head("Battle Sim", "Trainer battles", 'data-bs-nav="home"')}
+    <p class="bs-hint">Pick a game, then a trainer. Your Pokémon match the level of the trainer's strongest Pokémon.</p>
+    <div class="bs-games">${cards}</div>`;
+}
+
+function renderGame(gameId) {
+  token++;
+  battle = null;
+  const g = gameById(gameId);
+  if (!g) return renderGames();
+  const groups = g.groups
+    .map((gr, gi) => {
+      const cards = gr.trainers
+        .map((t, ti) => {
+          const key = `${gi}-${ti}`;
+          const beaten = isBeaten(g.id, key);
+          return `<button type="button" class="bs-trainer-card${beaten ? " beaten" : ""}" data-bs-trainer="${g.id}|${gi}|${ti}">
+            <span class="bs-tc-art">${trainerImg(t.sprite, g.gen, "bs-tc-img")}</span>
+            <span class="bs-tc-name">${escapeHtml(t.name)}</span>
+            <span class="bs-tc-meta">${t.type ? `<span class="bs-t type-${t.type}" title="${cap(t.type)}">${typeIcon(t.type)}</span>` : ""}Lv ${aceLevel(t.team)} · ${t.team.length}</span>
+            ${beaten ? `<span class="bs-tc-done" title="${escapeHtml(t.badge || "Beaten")}"><i class="fa-solid fa-${t.badge ? "medal" : "check"}" aria-hidden="true"></i></span>` : ""}
+          </button>`;
+        })
+        .join("");
+      return `<h3 class="bs-sec">${escapeHtml(gr.label)}</h3><div class="bs-tc-grid">${cards}</div>`;
+    })
+    .join("");
+  root.innerHTML = `${head(`${g.region} · Gen ${g.gen}`, g.name, 'data-bs-nav="games"')}
+    <button type="button" class="bs-route" data-bs-route="${g.id}">
+      <i class="fa-solid fa-shuffle" aria-hidden="true"></i>
+      <span><strong>Route trainer</strong><span>A random trainer with Pokémon from this generation.</span></span>
+    </button>
+    ${groups}`;
+}
+
+async function renderParty() {
+  token++;
+  battle = null;
+  pickMode = "party";
+  const { game, trainer } = pending;
+  const lv = aceLevel(trainer.team);
+  root.innerHTML = `
+    ${head(game.name, "Choose your team", `data-bs-nav="game:${game.id}"`)}
+    <div class="bs-vs" style="--game:${game.color}">
+      ${trainerImg(trainer.sprite, game.gen, "bs-vs-img")}
+      <div><strong>${escapeHtml(trainerLabel(trainer))}</strong><span>${trainer.team.length} Pokémon · up to Lv ${lv}</span></div>
+    </div>
+    <div class="bs-slots"></div>
+    <div class="bs-go-bar">
+      <label class="bs-own-lv"><input type="checkbox" data-bs-ownlv ${ownLevels ? "checked" : ""} /> <span>Use my Team's levels <small>(otherwise Lv ${lv})</small></span></label>
+      <button type="button" class="qh-primary" data-bs-go>Battle!</button>
+    </div>
+    <div class="bs-party-tools">
+      ${getTeamIds().length ? `<button type="button" class="qh-ghost" data-bs-useteam>Use my Team</button>` : ""}
+      <button type="button" class="qh-ghost" data-bs-random6>Random 6</button>
+      <button type="button" class="qh-ghost" data-bs-clear>Clear</button>
+    </div>
+    ${searchRow().replace(/<button type="button" class="qh-ghost bs-random"[\s\S]*?<\/button>/, "")}
+    <div class="bs-pick-list"><p class="bs-hint">Loading Pokémon…</p></div>
+`;
+  await loadDirectory();
+  renderSlots();
+  renderPickList();
+}
+
+function renderSlots() {
+  const box = root?.querySelector(".bs-slots");
+  if (!box) return;
+  const cells = [];
+  for (let i = 0; i < PARTY_MAX; i++) {
+    const id = party[i];
+    cells.push(
+      id
+        ? `<button type="button" class="bs-slot" data-bs-unslot="${i}" aria-label="Remove ${escapeHtml(nameOf(id))}"><img src="${still(id)}" alt="" /><span>${escapeHtml(nameOf(id))}</span>${getBuild(id) ? `<em class="bs-slot-build" title="Uses its Team build">Lv ${getBuild(id).level || DEFAULT_LEVEL}</em>` : ""}<i class="fa-solid fa-xmark" aria-hidden="true"></i></button>`
+        : `<span class="bs-slot empty" aria-hidden="true"></span>`
+    );
+  }
+  box.innerHTML = cells.join("");
+  const go = root.querySelector("[data-bs-go]");
+  if (go) go.disabled = party.length === 0;
+}
+
+function togglePartyMember(id) {
+  if (party.includes(id)) party = party.filter((x) => x !== id);
+  else if (party.length < PARTY_MAX) party.push(id);
+  else return;
+  renderSlots();
+  renderPickList();
+}
+
+async function chooseTrainer(gameId, gi, ti) {
+  const g = gameById(gameId);
+  const t = g?.groups[gi]?.trainers[ti];
+  if (!t) return;
+  pending = { game: g, trainer: { ...t, key: `${gi}-${ti}`, kind: g.groups[gi].kind } };
+  if (!party.length) party = getTeamIds().slice(0, PARTY_MAX);
+  renderParty();
+}
+
+async function chooseRouteTrainer(gameId) {
+  const g = gameById(gameId);
+  if (!g) return;
+  const my = ++token;
+  root.innerHTML = `<div class="bs-loading"><span class="bs-ball"></span><p>Finding a trainer…</p></div>`;
+  const t = await makeRouteTrainer(g);
+  if (my !== token) return;
+  pending = { game: g, trainer: t };
+  if (!party.length) party = getTeamIds().slice(0, PARTY_MAX);
+  renderParty();
+}
+
+// ---------- battle setup ----------
+// setup: { mode: "quick", playerId, foeId? } or
+//        { mode: "trainer", game, trainer, partyIds }
+async function startBattle(setup) {
   const my = ++token;
   busy = true;
   root.innerHTML = `<div class="bs-loading"><span class="bs-ball"></span><p>Getting ready…</p></div>`;
-  const pool = SUGGESTION_POOL.filter((c) => c.id !== playerId);
-  const foePick = foeId || pool[Math.floor(Math.random() * pool.length)].id;
-  let pp, fp;
+  const trainerMode = setup.mode === "trainer";
+  let foeTeam;
+  let level = 50;
+  if (trainerMode) {
+    foeTeam = setup.trainer.team;
+    level = aceLevel(foeTeam);
+  } else {
+    if (!setup.foeId) {
+      const pool = SUGGESTION_POOL.filter((c) => c.id !== setup.playerId);
+      setup.foeId = pickOne(pool).id;
+    }
+    foeTeam = [[setup.foeId, 50]];
+  }
+  const myIds = trainerMode ? setup.partyIds : [setup.playerId];
+  const builds = myIds.map((id) => getBuild(id));
+  let mine, foes;
   try {
-    [pp, fp] = await Promise.all([fetchPokemonSummary(playerId), fetchPokemonSummary(foePick)]);
+    if (builds.some((b) => b?.moves?.length)) await loadMoveTable();
+    const [a, b] = await Promise.all([
+      Promise.all(myIds.map((id) => fetchPokemonSummary(id))),
+      Promise.all(foeTeam.map(([id]) => fetchPokemonSummary(id))),
+    ]);
+    mine = a.map((p, i) => {
+      const b = builds[i];
+      const lv = trainerMode ? (setup.ownLevels && b?.level ? b.level : level) : b?.level || DEFAULT_LEVEL;
+      return buildFighter(p, lv, b);
+    });
+    foes = b.map((p, i) => buildFighter(p, foeTeam[i][1]));
   } catch {
     if (my !== token) return;
-    root.innerHTML = `<div class="bs-loading"><p>Couldn't load the Pokémon. Check your connection.</p><button type="button" class="qh-primary" data-bs-again>Try again</button></div>`;
+    root.innerHTML = `<div class="bs-loading"><p>Couldn't load the Pokémon. Check your connection.</p><button type="button" class="qh-primary" data-bs-nav="home">Back</button></div>`;
     busy = false;
     return;
   }
   if (my !== token || !root) return;
-  const style = await chooseSpriteStyle(pp, fp);
-  if (my !== token || !root) return;
-  battle = { me: buildFighter(pp), foe: buildFighter(fp), playerId, foeId: foePick, over: false, lowWarned: false, style };
+  battle = {
+    mode: setup.mode,
+    setup,
+    trainer: trainerMode ? setup.trainer : null,
+    game: trainerMode ? setup.game : null,
+    mine,
+    foes,
+    mi: 0,
+    fi: 0,
+    me: mine[0],
+    foe: foes[0],
+    over: false,
+    lowWarned: false,
+    pendingSwitch: null,
+  };
   renderField();
-  if (fp.generation) playGenPlaylist(new Set([fp.generation]));
+  const gen = trainerMode ? setup.game.gen : foes[0].p.generation;
+  if (gen) playGenPlaylist(new Set([gen]));
   await intro(my);
   if (my !== token) return;
   busy = false;
   showMoves();
 }
 
-// Game-style opening: black bars open, the wild Pokémon slides in, then yours
-// comes out of a thrown Poké Ball
+// Game-style opening. Wild: bars open and the Pokémon slides in. Trainer:
+// the trainer walks in, then throws out the first Pokémon. Then yours comes
+// out of a thrown Poké Ball.
 async function intro(my) {
   const field = root.querySelector(".bs-field");
-  field.classList.add("bs-intro");
+  field.classList.add("bs-intro", battle.trainer ? "bs-vs-trainer" : "bs-wild");
   await wait(950);
   if (my !== token) return;
-  playCry(battle.foe.p.id);
-  await say(`A wild ${battle.foe.name} appeared!`, my);
+  if (battle.trainer) {
+    await say(`${trainerLabel(battle.trainer)} would like to battle!`, my);
+    if (my !== token) return;
+    root.querySelector(".bs-trainer")?.classList.add("leave");
+    await wait(320);
+    await say(`${trainerLabel(battle.trainer)} sent out ${battle.foe.name}!`, my, 120);
+    if (my !== token) return;
+    await sendOut("foe", my);
+  } else {
+    playCry(battle.foe.p.id);
+    await say(`A wild ${battle.foe.name} appeared!`, my);
+  }
   if (my !== token) return;
   await say(`Go, ${battle.me.name}!`, my, 0);
   if (my !== token) return;
-  const pos = center("me");
-  if (pos) {
+  await sendOut("me", my);
+  field.classList.remove("bs-intro");
+  await onEntry("foe", my);
+  await onEntry("me", my);
+}
+
+// Abilities that trigger when a Pokémon comes in
+async function onEntry(side, my) {
+  if (my !== token || !battle) return;
+  const f = side === "me" ? battle.me : battle.foe;
+  const other = side === "me" ? battle.foe : battle.me;
+  if (f.ability === "intimidate" && other.hp > 0) {
+    other.atkMul *= 2 / 3;
+    await say(`${f.name}'s Intimidate cuts ${other.name}'s Attack!`, my);
+  }
+}
+
+function spriteReady(img) {
+  return new Promise((resolve) => {
+    if (!img || (img.dataset.cw && img.complete)) return resolve();
+    const done = () => setTimeout(resolve, 40);
+    img.addEventListener("load", done, { once: true });
+    setTimeout(resolve, 1500);
+  });
+}
+
+// Poké Ball arcs in, pops with a flash, the Pokémon appears with its cry
+async function sendOut(side, my) {
+  const img = root?.querySelector(`.bs-mon-${side}`);
+  await spriteReady(img);
+  if (my !== token || !root) return;
+  const field = root.querySelector(".bs-field");
+  const pos = center(side);
+  if (pos && field) {
     const ball = document.createElement("i");
     ball.className = "fx-ball";
-    ball.style.cssText = `--x0:-30px;--y0:${pos.y + 40}px;--x1:${pos.x}px;--y1:${pos.y + pos.h * 0.25}px`;
+    const fromX = side === "me" ? -30 : field.clientWidth + 30;
+    const fromY = side === "me" ? pos.y + 40 : pos.y - 70;
+    ball.style.cssText = `--x0:${fromX}px;--y0:${fromY}px;--x1:${pos.x}px;--y1:${pos.y + pos.h * 0.25}px`;
     fxLayer()?.appendChild(ball);
     playSfx("ballThrow");
     await wait(520);
@@ -272,40 +740,54 @@ async function intro(my) {
     burst("spark", "#fde047", pos, 10, 12, 60);
     rings("#ffffff", pos, 2);
   }
-  const body = root.querySelector(".bs-side-me .bs-body");
+  const body = root.querySelector(`.bs-side-${side} .bs-body`);
+  body?.classList.remove("bs-out");
   body?.classList.add("bs-sendout");
-  root.querySelector(".bs-hud-me")?.classList.remove("bs-pre");
-  playCry(battle.me.p.id);
-  await wait(700);
-  field.classList.remove("bs-intro");
+  root.querySelector(`.bs-hud-${side}`)?.classList.remove("bs-pre");
+  playCry((side === "me" ? battle.me : battle.foe).p.id);
+  await wait(650);
   body?.classList.remove("bs-sendout");
 }
 
-function hudHtml(f, side) {
-  return `<div class="bs-hud bs-hud-${side}${side === "me" ? " bs-pre" : ""}">
-    <div class="bs-hud-top"><strong>${escapeHtml(f.name)}</strong><span>Lv50</span></div>
-    <div class="bs-hud-types">${f.types.map((t) => `<span class="bs-t type-${t}">${typeIcon(t)}</span>`).join("")}</div>
-    <div class="bs-hp"><span>HP</span><div class="bs-hp-track"><i class="bs-hp-fill ${hpClass(f)}" style="width:${(f.hp / f.maxHp) * 100}%"></i></div></div>
+function ballsHtml(side) {
+  if (!battle || battle.mode !== "trainer") return "";
+  const list = side === "me" ? battle.mine : battle.foes;
+  return `<div class="bs-balls" aria-label="${list.filter((f) => f.hp > 0).length} of ${list.length} Pokémon left">${list
+    .map((f) => `<i class="bs-ball-ico${f.hp <= 0 ? " out" : ""}"></i>`)
+    .join("")}</div>`;
+}
+
+function hudHtml(f, side, pre = false) {
+  return `<div class="bs-hud bs-hud-${side}${pre ? " bs-pre" : ""}">
+    <div class="bs-hud-top">
+      <strong>${escapeHtml(f.name)}</strong>
+      <span class="bs-hud-types">${f.types.map((t) => `<span class="bs-t type-${t}" title="${cap(t)}">${typeIcon(t)}</span>`).join("")}</span>
+      <span class="bs-lv">Lv${f.level}</span>
+    </div>
+    <div class="bs-hp"><span class="bs-hp-label">HP</span><div class="bs-hp-track"><i class="bs-hp-fill ${hpClass(f)}" style="width:${(f.hp / f.maxHp) * 100}%"></i></div></div>
     ${side === "me" ? `<div class="bs-hp-num"><b data-bs-hpnum>${f.hp}</b> / ${f.maxHp}</div>` : ""}
+    ${ballsHtml(side)}
   </div>`;
 }
 
 function renderField() {
-  const { me, foe } = battle;
+  const { me, foe, trainer, game } = battle;
+  const title = trainer ? `vs ${trainerLabel(trainer)}` : `${me.name} vs ${foe.name}`;
   root.innerHTML = `
     <header class="qh-head bs-head">
       <button type="button" class="qh-back" data-bs-leave aria-label="Leave battle"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
-      <div><span class="qh-kicker">Battle Sim</span><h2 class="qh-title">${escapeHtml(me.name)} vs ${escapeHtml(foe.name)}</h2></div>
+      <div><span class="qh-kicker">${escapeHtml(game ? game.name : "Battle Sim")}</span><h2 class="qh-title">${escapeHtml(title)}</h2></div>
     </header>
-    <div class="bs-field bs-style-${battle.style}">
+    <div class="bs-field">
       <div class="bs-side bs-side-foe">
-        ${hudHtml(foe, "foe")}
-        <div class="bs-mon-wrap"><span class="bs-pad"></span>${spriteImg(foe.p, "front", "bs-mon bs-mon-foe", battle.style)}</div>
+        ${hudHtml(foe, "foe", !!trainer)}
+        <div class="bs-mon-wrap"><span class="bs-pad"></span>${spriteImg(foe.p, "front", "bs-mon bs-mon-foe", !!trainer)}</div>
       </div>
       <div class="bs-side bs-side-me">
-        <div class="bs-mon-wrap"><span class="bs-pad"></span>${spriteImg(me.p, "back", "bs-mon bs-mon-me", battle.style)}</div>
-        ${hudHtml(me, "me")}
+        <div class="bs-mon-wrap"><span class="bs-pad"></span>${spriteImg(me.p, "back", "bs-mon bs-mon-me", true)}</div>
+        ${hudHtml(me, "me", true)}
       </div>
+      ${trainer ? trainerImg(trainer.sprite, game.gen, "bs-trainer") : ""}
       <div class="bs-fx" aria-hidden="true"></div>
       <div class="bs-flash" aria-hidden="true"></div>
       <div class="bs-wipe" aria-hidden="true"></div>
@@ -314,25 +796,65 @@ function renderField() {
       <div class="bs-msg" aria-live="polite"></div>
       <div class="bs-moves"></div>
     </div>`;
+  watchSprites();
+}
+
+// Swap the HUD and sprite of one side to its current active Pokémon
+function renderSide(side, hidden) {
+  const f = side === "me" ? battle.me : battle.foe;
+  const el = root?.querySelector(`.bs-side-${side}`);
+  if (!el) return;
+  el.querySelector(".bs-hud").outerHTML = hudHtml(f, side, hidden);
+  el.querySelector(".bs-mon-wrap").innerHTML = `<span class="bs-pad"></span>${spriteImg(f.p, side === "me" ? "back" : "front", `bs-mon bs-mon-${side}`, hidden)}`;
+  watchSprites();
+}
+
+function setMsg(text) {
+  const msg = root.querySelector(".bs-msg");
+  msg.classList.remove("bs-msg-done");
+  msg.textContent = text;
 }
 
 function showMoves() {
   if (!battle || battle.over) return;
   const box = root.querySelector(".bs-moves");
-  const msg = root.querySelector(".bs-msg");
-  msg.classList.remove("bs-msg-done");
-  msg.textContent = `What will ${battle.me.name} do?`;
-  box.innerHTML = battle.me.moves
-    .map((m, i) => {
-      const eff = typeEffectiveness(m.type, battle.foe.types);
-      const hint = eff === 0 ? "No effect" : eff > 1 ? "Super effective" : eff < 1 ? "Not very effective" : "";
-      return `<button type="button" class="bs-move type-${m.type}" data-bs-move="${i}">
+  setMsg(`What will ${battle.me.name} do?`);
+  const canSwitch = battle.mine.some((f, i) => i !== battle.mi && f.hp > 0);
+  box.innerHTML =
+    battle.me.moves
+      .map((m, i) => {
+        const eff = typeEffectiveness(m.type, battle.foe.types);
+        const hint = eff === 0 ? "No effect" : eff > 1 ? "Super effective" : eff < 1 ? "Not very effective" : "";
+        return `<button type="button" class="bs-move type-${m.type}" data-bs-move="${i}">
         <span class="bs-move-name">${escapeHtml(m.name)}</span>
         <span class="bs-move-meta">${typeIcon(m.type)} ${m.physical ? "Physical" : "Special"} · ${m.power}</span>
         ${hint ? `<span class="bs-move-hint">${hint}</span>` : ""}
       </button>`;
+      })
+      .join("") +
+    (battle.mode === "trainer"
+      ? `<button type="button" class="bs-action" data-bs-party ${canSwitch ? "" : "disabled"}><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Pokémon</button>`
+      : "");
+}
+
+// Party list: switch on your turn, or pick the next one after a faint
+function showParty(forced) {
+  const box = root.querySelector(".bs-moves");
+  setMsg(forced ? "Choose your next Pokémon." : "Switch to which Pokémon?");
+  box.innerHTML = `<div class="bs-party-list">${battle.mine
+    .map((f, i) => {
+      const off = f.hp <= 0 || i === battle.mi;
+      const r = f.hp / f.maxHp;
+      return `<button type="button" class="bs-party-mon${f.hp <= 0 ? " fainted" : ""}${i === battle.mi ? " active" : ""}" data-bs-switch="${i}" ${off ? "disabled" : ""}>
+        <img src="${still(f.p.id)}" alt="" />
+        <span class="bs-pm-text">
+          <strong>${escapeHtml(f.name)}</strong>
+          <span class="bs-pm-hp"><i class="${hpClass(f)}" style="width:${r * 100}%"></i></span>
+          <span class="bs-pm-num">${f.hp <= 0 ? "Fainted" : `${f.hp}/${f.maxHp}`}</span>
+        </span>
+      </button>`;
     })
-    .join("");
+    .join("")}</div>${forced ? "" : `<button type="button" class="bs-action" data-bs-cancel><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Back</button>`}`;
 }
 
 // Text box that types itself out like the games, with a ▼ when finished
@@ -582,7 +1104,8 @@ async function useMove(att, def, move, attSide, my) {
     await wait(220);
   }
   if (my !== token) return;
-  if (Math.random() * 100 >= move.acc) {
+  const acc = move.physical && att.ability === "hustle" ? move.acc * 0.8 : move.acc;
+  if (Math.random() * 100 >= acc) {
     await say(`${att.name}'s attack missed!`, my);
     return;
   }
@@ -593,12 +1116,27 @@ async function useMove(att, def, move, attSide, my) {
     await wait(Math.min(900, Math.max(300, ms)));
   }
   if (my !== token) return;
-  const { dmg, eff, crit } = damage(att, def, move);
+  let { dmg, eff, crit, immune } = damage(att, def, move);
+  if (immune) {
+    if (immune.heal && def.hp < def.maxHp) {
+      const from = def.hp;
+      def.hp = Math.min(def.maxHp, def.hp + Math.floor(def.maxHp / 4));
+      await setHp(def, defSide, from);
+      await say(`${def.name}'s ${abilityName(def.ability)} restored its HP!`, my);
+    } else await say(`${def.name}'s ${abilityName(def.ability)} made it immune!`, my);
+    return;
+  }
   if (eff === 0) {
     await say(`It doesn't affect ${def.name}…`, my);
     return;
   }
   const from = def.hp;
+  let endure = null;
+  if (dmg >= def.hp && def.hp === def.maxHp) {
+    if (def.ability === "sturdy") endure = "sturdy";
+    else if (def.item === "focus-sash") endure = "sash";
+    if (endure) dmg = def.hp - 1;
+  }
   def.hp = Math.max(0, def.hp - dmg);
   anim(`.bs-mon-${defSide}`, eff > 1 || crit ? "bs-hit-hard" : "bs-hit");
   if (eff > 1) {
@@ -615,24 +1153,59 @@ async function useMove(att, def, move, attSide, my) {
   if (crit) await say("A critical hit!", my);
   if (eff > 1) await say("It's super effective!", my);
   else if (eff < 1) await say("It's not very effective…", my);
+  if (endure === "sturdy") await say(`${def.name} endured the hit with Sturdy!`, my);
+  if (endure === "sash") {
+    def.item = null;
+    await say(`${def.name} hung on using its Focus Sash!`, my);
+  }
+  if (my !== token) return;
+  if (def.item === "sitrus-berry" && def.hp > 0 && def.hp <= def.maxHp / 2) {
+    def.item = null;
+    const h0 = def.hp;
+    def.hp = Math.min(def.maxHp, def.hp + Math.floor(def.maxHp / 4));
+    await setHp(def, defSide, h0);
+    await say(`${def.name} restored HP with its Sitrus Berry!`, my);
+  }
+  if (att.item === "life-orb" && att.hp > 0) {
+    const a0 = att.hp;
+    att.hp = Math.max(0, att.hp - Math.max(1, Math.floor(att.maxHp / 10)));
+    await setHp(att, attSide, a0);
+    await say(`${att.name} lost some of its HP!`, my);
+  }
 }
 
-async function takeTurn(moveIndex) {
+function pickFoeMove() {
+  const { foe, me } = battle;
+  // Usually its strongest move, sometimes a random one
+  const scored = foe.moves.map((m) => [m, expected(foe, me, m)]).sort((a, b) => b[1] - a[1]);
+  return Math.random() < 0.75 ? scored[0][0] : pickOne(foe.moves);
+}
+
+// action: { move: index } or { switchTo: index }
+async function takeTurn(action) {
   if (busy || !battle || battle.over) return;
   busy = true;
   const my = token;
   root.querySelector(".bs-moves").innerHTML = "";
-  const { me, foe } = battle;
-  const myMove = me.moves[moveIndex];
-  // Opponent: usually its strongest move, sometimes a random one
-  const scored = foe.moves.map((m) => [m, expected(foe, me, m)]).sort((a, b) => b[1] - a[1]);
-  const foeMove = Math.random() < 0.75 ? scored[0][0] : foe.moves[Math.floor(Math.random() * foe.moves.length)];
+  const foeMove = pickFoeMove();
 
+  if (action.switchTo != null) {
+    await switchMine(action.switchTo, my);
+    if (my !== token) return;
+    await useMove(battle.foe, battle.me, foeMove, "foe", my);
+    if (my !== token) return;
+    if (battle.me.hp <= 0 && (await handleFaint("me", my))) return;
+    if (battle.foe.hp <= 0 && (await handleFaint("foe", my))) return;
+    return endTurn(my);
+  }
+
+  const { me, foe } = battle;
+  const myMove = me.moves[action.move];
   const meFirst =
     myMove.priority !== foeMove.priority
       ? myMove.priority > foeMove.priority
-      : me.spe !== foe.spe
-        ? me.spe > foe.spe
+      : speedOf(me) !== speedOf(foe)
+        ? speedOf(me) > speedOf(foe)
         : Math.random() < 0.5;
   const order = meFirst
     ? [[me, foe, myMove, "me"], [foe, me, foeMove, "foe"]]
@@ -642,22 +1215,105 @@ async function takeTurn(moveIndex) {
     if (my !== token) return;
     await useMove(att, def, move, side, my);
     if (my !== token) return;
-    if (def.hp <= 0) {
-      const defSide = side === "me" ? "foe" : "me";
-      playCry(def.p.id, 0.75);
-      await wait(350);
-      if (my !== token) return;
-      anim(`.bs-side-${defSide} .bs-body`, "bs-faint");
-      playSfx("faint");
-      root.querySelector(`.bs-hud-${defSide}`)?.classList.add("bs-hud-out");
-      await wait(500);
-      await say(`${def.name} fainted!`, my);
-      return endBattle(defSide === "foe", my);
-    }
+    const other = side === "me" ? "foe" : "me";
+    const down = [def.hp <= 0 ? other : null, att.hp <= 0 ? side : null].filter(Boolean);
+    for (const s of down) if (await handleFaint(s, my)) return;
+    if (down.length) break; // a fainted Pokémon doesn't get its move this turn
   }
-  if (my !== token) return;
+  endTurn(my);
+}
+
+// End of turn: Leftovers and Speed Boost, then back to the move menu
+async function endTurn(my) {
+  if (my !== token || !battle || battle.over) return;
+  for (const side of ["me", "foe"]) {
+    const f = side === "me" ? battle.me : battle.foe;
+    if (f.hp <= 0) continue;
+    if (f.item === "leftovers" && f.hp < f.maxHp) {
+      const from = f.hp;
+      f.hp = Math.min(f.maxHp, f.hp + Math.max(1, Math.floor(f.maxHp / 16)));
+      await setHp(f, side, from);
+      await say(`${f.name} restored a little HP using its Leftovers!`, my, 400);
+    }
+    if (f.ability === "speed-boost" && f.speMul < 4) {
+      f.speMul += 0.5;
+      await say(`${f.name}'s Speed Boost raised its Speed!`, my, 400);
+    }
+    if (my !== token) return;
+  }
   busy = false;
   showMoves();
+}
+
+async function switchMine(i, my) {
+  await say(`${battle.me.name}, come back!`, my, 120);
+  if (my !== token) return;
+  anim(".bs-side-me .bs-body", "bs-recall");
+  playSfx("blip");
+  await wait(420);
+  if (my !== token) return;
+  battle.mi = i;
+  battle.me = battle.mine[i];
+  battle.lowWarned = false;
+  renderSide("me", true);
+  await say(`Go, ${battle.me.name}!`, my, 0);
+  if (my !== token) return;
+  await sendOut("me", my);
+  await onEntry("me", my);
+}
+
+function chooseNext() {
+  return new Promise((resolve) => {
+    battle.pendingSwitch = (i) => {
+      battle.pendingSwitch = null;
+      resolve(i);
+    };
+    showParty(true);
+  });
+}
+
+// Returns true when the battle is over (or was left)
+async function handleFaint(side, my) {
+  const f = side === "me" ? battle.me : battle.foe;
+  playCry(f.p.id, 0.75);
+  await wait(350);
+  if (my !== token) return true;
+  anim(`.bs-side-${side} .bs-body`, "bs-faint");
+  playSfx("faint");
+  root.querySelector(`.bs-hud-${side}`)?.classList.add("bs-hud-out");
+  const balls = root.querySelector(`.bs-hud-${side} .bs-balls`);
+  if (balls) balls.outerHTML = ballsHtml(side);
+  await wait(500);
+  await say(side === "foe" && battle.trainer ? `The foe's ${f.name} fainted!` : `${f.name} fainted!`, my);
+  if (my !== token) return true;
+  const list = side === "me" ? battle.mine : battle.foes;
+  const next = list.findIndex((x) => x.hp > 0);
+  if (next < 0) {
+    await endBattle(side === "foe", my);
+    return true;
+  }
+  if (side === "foe") {
+    battle.fi = next;
+    battle.foe = battle.foes[next];
+    renderSide("foe", true);
+    await say(`${trainerLabel(battle.trainer)} sent out ${battle.foe.name}!`, my, 120);
+    if (my !== token) return true;
+    await sendOut("foe", my);
+    await onEntry("foe", my);
+  } else {
+    const i = await chooseNext();
+    if (my !== token || i == null) return true;
+    root.querySelector(".bs-moves").innerHTML = "";
+    battle.mi = i;
+    battle.me = battle.mine[i];
+    battle.lowWarned = false;
+    renderSide("me", true);
+    await say(`Go, ${battle.me.name}!`, my, 0);
+    if (my !== token) return true;
+    await sendOut("me", my);
+    await onEntry("me", my);
+  }
+  return my !== token;
 }
 
 async function endBattle(won, my) {
@@ -665,32 +1321,114 @@ async function endBattle(won, my) {
   battle.over = true;
   playSfx(won ? "fanfare" : "end");
   const panel = root.querySelector(".bs-panel");
+  const t = battle.trainer;
+  let title;
+  let line;
+  if (t) {
+    if (won && t.key && battle.game) markBeaten(battle.game.id, t.key);
+    title = won ? "You won!" : "You lost…";
+    line = won
+      ? `You defeated ${escapeHtml(trainerLabel(t))}!${t.badge && t.kind === "gym" ? ` <b class="bs-badge"><i class="fa-solid fa-medal" aria-hidden="true"></i> ${escapeHtml(t.badge)}</b>` : ""}`
+      : `${escapeHtml(trainerLabel(t))} was too strong this time.`;
+  } else {
+    title = won ? "You won!" : "You lost…";
+    line = won ? `${escapeHtml(battle.me.name)} beat ${escapeHtml(battle.foe.name)} with ${battle.me.hp} HP left.` : `${escapeHtml(battle.foe.name)} was too strong this time.`;
+  }
+  const back = t ? `game:${battle.game.id}` : "quick";
   panel.innerHTML = `
     <div class="bs-result ${won ? "win" : "lose"}">
-      <strong>${won ? "You won!" : "You lost…"}</strong>
-      <span>${won ? `${escapeHtml(battle.me.name)} beat ${escapeHtml(battle.foe.name)} with ${battle.me.hp} HP left.` : `${escapeHtml(battle.foe.name)} was too strong this time.`}</span>
+      <strong>${title}</strong>
+      <span>${line}</span>
       <div class="bs-result-actions">
-        <button type="button" class="qh-ghost" data-bs-new>New battle</button>
+        <button type="button" class="qh-ghost" data-bs-nav="${back}">${t ? "Trainers" : "New battle"}</button>
         <button type="button" class="qh-primary" data-bs-rematch>Rematch</button>
       </div>
     </div>`;
   busy = false;
 }
 
-function onClick(e) {
-  const pick = e.target.closest("[data-bs-pick]");
-  if (pick) return startBattle(Number(pick.dataset.bsPick));
-  const move = e.target.closest("[data-bs-move]");
-  if (move) return takeTurn(Number(move.dataset.bsMove));
-  if (e.target.closest("[data-bs-rematch]") && battle) return startBattle(battle.playerId, battle.foeId);
-  if (e.target.closest("[data-bs-again]")) return renderPick();
-  if (e.target.closest("[data-bs-new]") || e.target.closest("[data-bs-leave]")) {
-    token++;
-    busy = false;
-    battle = null;
-    stopMusic();
-    return renderPick();
+function leaveBattle() {
+  const back = battle?.trainer ? `game:${battle.game.id}` : "quick";
+  token++;
+  busy = false;
+  battle = null;
+  stopMusic();
+  nav(back);
+}
+
+function nav(where) {
+  if (where === "home") return renderHome();
+  if (where === "quick") return renderPick();
+  if (where === "games") return renderGames();
+  if (where.startsWith("game:")) {
+    const id = where.slice(5);
+    return trainerData ? renderGame(id) : loadTrainers().then(() => renderGame(id)).catch(() => renderGames());
   }
+}
+
+function onClick(e) {
+  const t = e.target;
+  const navEl = t.closest("[data-bs-nav]");
+  if (navEl) {
+    if (battle) {
+      token++;
+      battle = null;
+      busy = false;
+      stopMusic();
+    }
+    return nav(navEl.dataset.bsNav);
+  }
+  const pick = t.closest("[data-bs-pick]");
+  if (pick) {
+    const id = Number(pick.dataset.bsPick);
+    return pickMode === "party" ? togglePartyMember(id) : startBattle({ mode: "quick", playerId: id });
+  }
+  const sw = t.closest("[data-bs-switch]");
+  if (sw && battle && !sw.disabled) {
+    const i = Number(sw.dataset.bsSwitch);
+    if (battle.pendingSwitch) return battle.pendingSwitch(i);
+    return takeTurn({ switchTo: i });
+  }
+  const move = t.closest("[data-bs-move]");
+  if (move) return takeTurn({ move: Number(move.dataset.bsMove) });
+  if (t.closest("[data-bs-party]") && battle && !busy) return showParty(false);
+  if (t.closest("[data-bs-cancel]") && battle && !busy) return showMoves();
+  if (t.closest("[data-bs-rematch]") && battle) return startBattle(battle.setup);
+  if (t.closest("[data-bs-leave]")) return leaveBattle();
+  const tr = t.closest("[data-bs-trainer]");
+  if (tr) {
+    const [g, gi, ti] = tr.dataset.bsTrainer.split("|");
+    return chooseTrainer(g, Number(gi), Number(ti));
+  }
+  const route = t.closest("[data-bs-route]");
+  if (route) return chooseRouteTrainer(route.dataset.bsRoute);
+  const un = t.closest("[data-bs-unslot]");
+  if (un) {
+    party.splice(Number(un.dataset.bsUnslot), 1);
+    renderSlots();
+    return renderPickList();
+  }
+  if (t.closest("[data-bs-useteam]")) {
+    party = getTeamIds().slice(0, PARTY_MAX);
+    renderSlots();
+    return renderPickList();
+  }
+  if (t.closest("[data-bs-clear]")) {
+    party = [];
+    renderSlots();
+    return renderPickList();
+  }
+  if (t.closest("[data-bs-random6]")) {
+    const ids = new Set();
+    while (ids.size < PARTY_MAX) ids.add(1 + Math.floor(Math.random() * MAX_POKEMON_ID));
+    party = [...ids];
+    renderSlots();
+    return renderPickList();
+  }
+  if (t.closest("[data-bs-go]") && pending && party.length) {
+    return startBattle({ mode: "trainer", game: pending.game, trainer: pending.trainer, partyIds: [...party], ownLevels });
+  }
+  if (t.closest("[data-bs-random]")) return startBattle({ mode: "quick", playerId: 1 + Math.floor(Math.random() * MAX_POKEMON_ID) });
 }
 
 export function mountBattle(container, options = {}) {
@@ -699,7 +1437,15 @@ export function mountBattle(container, options = {}) {
   root = document.createElement("div");
   root.className = "bs-root";
   root.addEventListener("click", onClick);
+  root.addEventListener("change", (e) => {
+    if (e.target.matches("[data-bs-ownlv]")) ownLevels = e.target.checked;
+  });
+  root.addEventListener("input", (e) => {
+    if (!e.target.matches("[data-bs-search]")) return;
+    pickQuery = e.target.value;
+    renderPickList();
+  });
   container.innerHTML = "";
   container.appendChild(root);
-  renderPick();
+  renderHome();
 }

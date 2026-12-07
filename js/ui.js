@@ -12,6 +12,7 @@ import {
   formatGameTerm,
 } from "./api.js";
 import { getTeam, getTeamIds } from "./team.js";
+import { buildSummary } from "./team-builds.js";
 import { isPokemonCaught, isPokemonFavorite } from "./storage.js";
 import { escapeHtml, thumbImage } from "./utils.js";
 import { getGameOptions, findGameOption, gameColorStyle } from "./game-versions.js";
@@ -920,6 +921,9 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
         </div>
         <span class="team-card-name">${pokemon.name}</span>
         <div class="team-card-types">${typeDots}</div>
+        <button type="button" class="team-build-btn" data-build="${pokemon.id}" aria-label="Edit ${escapeHtml(pokemon.name)}'s battle build">
+          <i class="fa-solid fa-sliders" aria-hidden="true"></i><span>${escapeHtml(buildSummary(pokemon.id) || "Build")}</span>
+        </button>
       </div>
     `;
     })

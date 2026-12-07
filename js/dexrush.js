@@ -163,9 +163,13 @@ function sprite(id, cls = "") {
 }
 
 // ---------- screens ----------
+// The bottom nav hides while a game is open (anything past the game chooser)
+const setPlaying = (on) => document.body.classList.toggle("game-playing", on);
+
 function renderChooser() {
   pauseRun();
   stopBattle();
+  setPlaying(false);
   body().innerHTML = `
     <header class="qh-head">
       <span class="qh-kicker">Games</span>
@@ -224,6 +228,7 @@ function resumeBannerHtml() {
 
 function renderSetup() {
   pauseRun();
+  setPlaying(true);
   const genChips = GENS.map(
     (g) => `
       <button type="button" class="qh-chip ${state.gens.has(g.gen) ? "on" : ""}" data-gen="${g.gen}" aria-pressed="${state.gens.has(g.gen)}">
@@ -282,6 +287,7 @@ function renderSetup() {
 }
 
 async function startRun(resume = null) {
+  setPlaying(true);
   const species = await loadSpecies();
   if (resume) {
     state.gens = new Set(resume.gens);
@@ -577,6 +583,7 @@ function onHubClick(e) {
       renderSetup();
       break;
     case "battle":
+      setPlaying(true);
       mountBattle(body());
       break;
     case "all-gens":
@@ -634,4 +641,5 @@ export function closeQuizHub() {
   clearTimeout(state.pendingMatch?.timer);
   root.classList.add("hidden");
   document.body.classList.remove("quiz-hub-open");
+  setPlaying(false);
 }
