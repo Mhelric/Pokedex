@@ -26,6 +26,8 @@
     <link rel="stylesheet" href="styles/themes.css?v=28" />
     <link rel="stylesheet" href="styles/animations.css?v=28" />
     <link rel="stylesheet" href="styles/quiz.css?v=28">
+    <link rel="stylesheet" href="styles/polish.css?v=34" />
+    <link rel="stylesheet" href="styles/features.css?v=7" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -78,7 +80,7 @@
                     <span class="pokedex-led led-green"></span>
                 </div>
             </div>
-            <h1 class="header-title">Pokédex</h1>
+            <h1 class="header-title sr-only">Pokédex</h1>
         </div>
         
         <!-- Header Actions & Caught Counter -->
@@ -429,30 +431,92 @@
         </button>
 
         <!-- Team Builder Modal -->
-        <div id="team-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="team-modal-title">
+        <div id="team-modal" class="modal-overlay app-screen hidden" role="region" aria-labelledby="team-modal-title">
             <div class="modal-card">
                 <button id="team-close-btn" class="modal-close" type="button" aria-label="Close Team Modal">&times;</button>
                 <div class="team-header">
                     <h2 id="team-modal-title">My Team (<span id="team-count">0</span>/6)</h2>
-                    <button id="clear-team-btn" class="btn-secondary" type="button">Clear team</button>
+                    <div class="team-header-actions">
+                        <button id="team-share-btn" class="btn-secondary tp-share-btn" type="button"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share</button>
+                        <button id="clear-team-btn" class="btn-secondary" type="button">Clear team</button>
+                    </div>
                 </div>
+                <div id="team-slots"></div>
                 <div id="team-grid" class="team-grid"></div>
+                <div id="team-insights" class="tp-insights"></div>
+
+                <div id="team-share-sheet" class="tp-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="team-share-title">
+                    <div class="tp-sheet-card">
+                        <div class="tp-sheet-head">
+                            <h3 id="team-share-title">Share team</h3>
+                            <button type="button" class="tp-sheet-close" data-share-close aria-label="Close share">&times;</button>
+                        </div>
+                        <div id="team-share-preview" class="tp-share-preview"></div>
+                        <div class="tp-share-actions">
+                            <button type="button" class="tp-btn tp-btn-primary" data-share="image"><i class="fa-solid fa-image" aria-hidden="true"></i> Share image</button>
+                        </div>
+                        <label class="tp-field-label" for="team-share-code">Team code</label>
+                        <div class="tp-field-row">
+                            <input id="team-share-code" class="tp-field" type="text" readonly />
+                            <button type="button" class="tp-btn" data-share="copy"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy</button>
+                        </div>
+                        <label class="tp-field-label" for="team-import-code">Load a friend's code</label>
+                        <div class="tp-field-row">
+                            <input id="team-import-code" class="tp-field" type="text" placeholder="PKT1:..." autocomplete="off" />
+                            <button type="button" class="tp-btn" data-share="import"><i class="fa-solid fa-download" aria-hidden="true"></i> Load</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
         <!-- Favorites Modal -->
-        <div id="favorites-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="favorites-modal-title">
+        <div id="favorites-modal" class="modal-overlay app-screen hidden" role="region" aria-labelledby="favorites-modal-title">
             <div class="modal-card">
                 <button id="favorites-close-btn" class="modal-close" type="button" aria-label="Close Favorites Modal">&times;</button>
                 <div class="team-header">
                     <h2 id="favorites-modal-title">Favorite Pokémon (<span id="favorites-count">0</span>)</h2>
                 </div>
+                <div id="fav-toolbar" class="fb-toolbar"></div>
+                <div id="fav-fotd"></div>
                 <div id="favorites-grid" class="pokemon-grid modal-item-grid"></div>
+                <div id="fav-compare-bar" class="fb-compare-bar hidden"></div>
+
+                <div id="fav-editor" class="tp-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="fav-editor-title">
+                    <div class="tp-sheet-card">
+                        <div class="tp-sheet-head">
+                            <h3 id="fav-editor-title" class="fb-ed-title"></h3>
+                            <button type="button" class="tp-sheet-close" data-fb-ed-close aria-label="Close">&times;</button>
+                        </div>
+                        <span class="tp-field-label">Tags</span>
+                        <div class="fb-ed-tags fb-chips fb-chips-wrap"></div>
+                        <div class="tp-field-row fb-ed-newtag">
+                            <input id="fav-new-tag-input" class="tp-field" type="text" maxlength="18" placeholder="New tag name" autocomplete="off" aria-label="New tag name" />
+                            <button type="button" class="tp-btn" data-fb-ed-add><i class="fa-solid fa-plus" aria-hidden="true"></i> Add</button>
+                        </div>
+                        <label class="tp-field-label" for="fav-note-input">Note</label>
+                        <textarea id="fav-note-input" class="tp-field fb-note-input" maxlength="140" rows="3" placeholder="Caught in Violet, nicknamed Sparky…"></textarea>
+                        <div class="fb-ed-actions">
+                            <button type="button" class="tp-btn" data-fb-ed-close>Cancel</button>
+                            <button type="button" class="tp-btn tp-btn-primary" data-fb-ed-save>Save</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="fav-compare" class="tp-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="fav-compare-title">
+                    <div class="tp-sheet-card fb-cmp-card">
+                        <div class="tp-sheet-head">
+                            <h3 id="fav-compare-title">Compare</h3>
+                            <button type="button" class="tp-sheet-close" data-fb-cmp-close aria-label="Close compare">&times;</button>
+                        </div>
+                        <div class="fb-cmp-grid"></div>
+                    </div>
+                </div>
             </div>
         </div>
 
         <!-- Pokémon Caught Storage Modal -->
-        <div id="caught-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="caught-modal-title">
+        <div id="caught-modal" class="modal-overlay app-screen hidden" role="region" aria-labelledby="caught-modal-title">
             <div class="modal-card pc-box-modal-card">
                 <button id="caught-close-btn" class="modal-close" type="button" aria-label="Close Caught Modal">&times;</button>
                 
@@ -499,6 +563,7 @@
                     </aside>
 
                     <!-- Full Grid Area -->
+                    <svg class="pc-ball-spin" viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M50 2a48 48 0 0 1 47.8 43.5H66.3a16.5 16.5 0 0 0-32.6 0H2.2A48 48 0 0 1 50 2zM2.2 54.5h31.5a16.5 16.5 0 0 0 32.6 0h31.5A48 48 0 0 1 2.2 54.5zM50 39a11 11 0 1 1 0 22 11 11 0 0 1 0-22z"/></svg>
                     <section class="pc-storage-grid-container">
                         <div class="pc-storage-wallpaper">
                             <div class="pc-storage-grid" id="caught-box-grid"></div>
@@ -590,7 +655,7 @@
         </div>
 
         <!-- "Who's That Pokémon?" Mini-Game Modal -->
-        <div id="game-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="game-modal-title">
+        <div id="game-modal" class="modal-overlay app-screen hidden" role="region" aria-labelledby="game-modal-title">
             <div class="modal-card">
                 <button id="game-close-btn" class="modal-close" type="button" aria-label="Close Game Modal">&times;</button>
                 <button type="button" class="music-toggle game-music-toggle" data-music-toggle aria-pressed="true" aria-label="Turn sound off" title="Sound on"><i class="fa-solid fa-music" aria-hidden="true"></i></button>
@@ -631,25 +696,48 @@
         </div>
 
         <!-- Camera Scanner Modal -->
-        <div id="scanner-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="scanner-modal-title">
-            <div class="scanner-card">
-                <button id="scanner-close-btn" class="modal-close" type="button" aria-label="Close Scanner Modal">&times;</button>
-                <h2 id="scanner-modal-title">Pokédex Camera Scanner</h2>
-                <p id="scanner-status" class="scanner-status">Initializing camera feed...</p>
-                
-                <div class="viewfinder-container">
-                    <video id="scanner-video" autoplay playsinline muted></video>
-                    <div class="viewfinder-reticle">
-                        <div class="laser-line"></div>
+        <div id="scanner-modal" class="modal-overlay app-screen hidden" role="region" aria-labelledby="scanner-modal-title">
+            <div class="scanner-card lens-device">
+                <h2 id="scanner-modal-title" class="sr-only">Pokédex Lens</h2>
+                <button id="scanner-close-btn" class="modal-close" type="button" aria-label="Close scanner">&times;</button>
+                <span class="lens-leds" aria-hidden="true"><i></i><i></i><i></i></span>
+
+                <div class="lens-bezel">
+                    <div class="viewfinder-container lens-screen">
+                        <video id="scanner-video" autoplay playsinline muted></video>
+                        <div class="lens-reticle" aria-hidden="true">
+                            <span class="lens-corner tl"></span><span class="lens-corner tr"></span>
+                            <span class="lens-corner bl"></span><span class="lens-corner br"></span>
+                            <span class="lens-cross"></span>
+                            <div class="lens-sweep"></div>
+                        </div>
+                        <p id="scanner-status" class="scanner-status lens-status" role="status" aria-live="polite" data-state="busy">Starting camera</p>
+                        <canvas id="scanner-canvas" style="display: none;"></canvas>
                     </div>
-                    <canvas id="scanner-canvas" style="display: none;"></canvas>
+                    <div class="lens-bezel-foot" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
                 </div>
 
-                <div class="scanner-controls">
-                    <button id="capture-scan-btn" class="btn-primary" type="button">Scan Target</button>
-                    <label for="image-upload-input" class="btn-secondary file-upload-label">Upload Photo</label>
+                <div class="scanner-controls lens-controls">
+                    <label for="image-upload-input" class="lens-side-btn" title="Upload a photo" aria-label="Upload a photo" role="button" tabindex="0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 16l-5.2-5.2L6 20"/></svg></label>
                     <input type="file" id="image-upload-input" accept="image/*" style="display: none;" />
+                    <button id="capture-scan-btn" class="lens-shutter" type="button" title="Scan" aria-label="Scan"><span class="lens-shutter-core"></span></button>
+                    <button id="scanner-help-btn" class="lens-side-btn" type="button" title="How to scan" aria-label="How to scan" aria-expanded="false" aria-controls="scanner-guide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.6" r="0.6" fill="currentColor"/></svg></button>
                 </div>
+
+                <div id="scanner-guide-backdrop" class="lens-guide-backdrop" aria-hidden="true"></div>
+                <aside id="scanner-guide" class="lens-guide" aria-labelledby="scanner-guide-title" aria-hidden="true">
+                    <div class="lens-guide-head">
+                        <h3 id="scanner-guide-title">How to scan</h3>
+                        <button id="scanner-guide-close" class="lens-guide-close" type="button" aria-label="Close guide"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                    </div>
+                    <ol class="lens-steps">
+                        <li class="lens-step"><span class="lens-step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5h3l1.8-2.5h6.4L17 7.5h3a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z"/><circle cx="12" cy="13" r="3.6"/></svg></span><span class="lens-step-text">Allow camera access</span></li>
+                        <li class="lens-step"><span class="lens-step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="12" r="3.2"/></svg></span><span class="lens-step-text">Fit the Pokémon inside the corners</span></li>
+                        <li class="lens-step"><span class="lens-step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h6.3m6.4 0h6.3"/><circle cx="12" cy="12" r="3.2"/></svg></span><span class="lens-step-text">Tap the red button to scan</span></li>
+                        <li class="lens-step"><span class="lens-step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="M21 16l-5.2-5.2L6 20"/></svg></span><span class="lens-step-text">No camera? Upload a photo instead</span></li>
+                        <li class="lens-step"><span class="lens-step-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5h6a2 2 0 0 1 2 2v13a1.8 1.8 0 0 0-1.8-1.8H4z"/><path d="M20 4.5h-6a2 2 0 0 0-2 2v13a1.8 1.8 0 0 1 1.8-1.8H20z"/></svg></span><span class="lens-step-text">Its Pokédex entry opens</span></li>
+                    </ol>
+                </aside>
             </div>
         </div>
 
@@ -703,36 +791,35 @@
         </div>
     </main>
 
-    <!-- Glassmorphic Fixed Bottom Action Bar with 5 Navigation Items -->
     <nav class="bottom-action-bar" aria-label="Main Navigation">
         <div class="bottom-nav-inner">
-            <button type="button" id="nav-team-btn" class="bottom-nav-item" title="Team Builder" aria-label="Team Builder">
+            <button type="button" id="nav-team-btn" class="bottom-nav-item" data-screen="team" title="Team Builder" aria-label="Team Builder">
                 <i class="fa-solid fa-users" aria-hidden="true"></i>
                 <span class="bottom-nav-label">Team</span>
                 <span class="nav-count-badge hidden" id="nav-team-badge">0</span>
             </button>
-            <button type="button" id="nav-favorites-btn" class="bottom-nav-item" title="Favorite Pokémon" aria-label="Favorites">
+            <button type="button" id="nav-favorites-btn" class="bottom-nav-item" data-screen="favs" title="Favorite Pokémon" aria-label="Favorites">
                 <i class="fa-solid fa-heart" aria-hidden="true"></i>
                 <span class="bottom-nav-label">Favs</span>
                 <span class="nav-count-badge hidden" id="nav-fav-badge">0</span>
             </button>
-            <button type="button" id="nav-scan-btn" class="bottom-nav-item highlight-btn" title="Scan with Pokédex Lens" aria-label="Scan">
+            <button type="button" id="nav-scan-btn" class="bottom-nav-item highlight-btn" data-screen="scan" title="Scan with Pokédex Lens" aria-label="Scan">
                 <i class="fa-solid fa-expand" aria-hidden="true"></i>
                 <span class="bottom-nav-label">Scan</span>
             </button>
-            <button type="button" id="nav-caught-btn" class="bottom-nav-item" title="Caught Pokémon" aria-label="Caught List">
+            <button type="button" id="nav-caught-btn" class="bottom-nav-item" data-screen="pc" title="Caught Pokémon" aria-label="Caught List">
                 <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
                 <span class="bottom-nav-label">Caught</span>
                 <span class="nav-count-badge hidden" id="nav-caught-badge">0</span>
             </button>
-            <button type="button" id="nav-game-btn" class="bottom-nav-item" title="Who's That Pokémon?" aria-label="Mini Game">
+            <button type="button" id="nav-game-btn" class="bottom-nav-item" data-screen="games" title="Games" aria-label="Games">
                 <i class="fa-solid fa-gamepad" aria-hidden="true"></i>
-                <span class="bottom-nav-label">Quiz</span>
+                <span class="bottom-nav-label">Games</span>
             </button>
         </div>
     </nav>
 
-    <script type="module" src="js/app.js?v=28"></script>
+    <script type="module" src="js/app.js?v=35"></script>
     <!-- Before </body> -->
     <script>
     if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {

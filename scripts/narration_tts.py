@@ -45,3 +45,8 @@ for folder, voice in VOICES.items():
         tmp.replace(out / f"{h}.webm")
         if i % 25 == 0 or i == len(todo):
             print(f"{folder}: {i}/{len(todo)}", flush=True)
+
+# Publish only lines that now have a clip in every voice folder
+voiced = [h for h in texts if all((ROOT / "narration" / f / f"{h}.webm").exists() for f in VOICES)]
+(ROOT / "narration" / "index.json").write_text(json.dumps(voiced, separators=(",", ":")), encoding="utf8")
+print(f"index.json: {len(voiced)}/{len(texts)} lines voiced", flush=True)

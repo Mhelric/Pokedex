@@ -2659,6 +2659,25 @@ body {
   width: 100%;
 }
 
+.game-gen-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.game-gen-group + .game-gen-group {
+  margin-top: 4px;
+}
+
+.game-gen-label {
+  padding: 2px 4px 0;
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
 .game-pill-btn {
   width: 100%;
   text-align: center;

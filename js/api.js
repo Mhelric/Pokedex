@@ -331,6 +331,17 @@ const TYPE_CHART = {
   dark: { fighting: 0.5, psychic: 2, ghost: 2, dark: 0.5, fairy: 0.5 }
 };
 
+export const ALL_TYPES = Object.keys(TYPE_CHART);
+
+// Damage multiplier of one attacking type against a defender's types
+export function typeEffectiveness(attackType, defenderTypes = []) {
+  const row = TYPE_CHART[String(attackType).toLowerCase()] || {};
+  return defenderTypes.reduce((m, t) => {
+    const v = row[String(t).toLowerCase()];
+    return v === undefined ? m : m * v;
+  }, 1);
+}
+
 export function getTypeMatchups(pokemonTypes) {
   const ALL_TYPES = Object.keys(TYPE_CHART);
   const weaknesses = [];
@@ -353,6 +364,17 @@ export function getTypeMatchups(pokemonTypes) {
   });
 
   return { weaknesses, resistances };
+}
+
+// Moves, abilities, items, stats, egg groups: plain title case
+// ("swift-swim" -> "Swift Swim"). formatPokemonName would read the second
+// word as a form and print "Swift (Swim)".
+const TERM_FIXES = { "u-turn": "U-turn", "x-scissor": "X-Scissor", "v-create": "V-create", "freeze-dry": "Freeze-Dry", "will-o-wisp": "Will-O-Wisp", "double-edge": "Double-Edge", "self-destruct": "Self-Destruct", "wake-up-slap": "Wake-Up Slap", "lock-on": "Lock-On", "mud-slap": "Mud-Slap", "soft-boiled": "Soft-Boiled", "baby-doll-eyes": "Baby-Doll Eyes", "power-up-punch": "Power-Up Punch", "trick-or-treat": "Trick-or-Treat", "all-out-pummeling": "All-Out Pummeling", "king-s-shield": "King's Shield", "forest-s-curse": "Forest's Curse", "land-s-wrath": "Land's Wrath", "nature-s-madness": "Nature's Madness", "hp": "HP", "special-attack": "Sp. Atk", "special-defense": "Sp. Def" };
+export function formatGameTerm(slug) {
+  if (!slug) return "";
+  const lower = String(slug).toLowerCase();
+  if (TERM_FIXES[lower]) return TERM_FIXES[lower];
+  return lower.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
 
 export function formatPokemonName(name, speciesName = "", canonicalBaseName = "") {
@@ -1108,7 +1130,7 @@ export function normalizePokemonSummary(rawData, speciesData = null) {
   };
 
   const abilities = (rawData.abilities || []).map((a) => ({
-    name: formatPokemonName(a.ability.name),
+    name: formatGameTerm(a.ability.name),
     rawName: a.ability.name,
     isHidden: a.is_hidden,
     slot: a.slot,
@@ -1172,12 +1194,12 @@ export function normalizePokemonData(rawData, speciesData = null, evolutionData 
   const evYieldList = [];
   rawData.stats?.forEach((s) => {
     if (s.effort > 0) {
-      evYieldList.push(`${s.effort} ${formatPokemonName(s.stat.name)}`);
+      evYieldList.push(`${s.effort} ${formatGameTerm(s.stat.name)}`);
     }
   });
 
   const heldItems = (rawData.held_items || []).map((h) => ({
-    name: formatPokemonName(h.item.name),
+    name: formatGameTerm(h.item.name),
     rarity: h.version_details?.[0]?.rarity ?? null,
   }));
 
@@ -1185,10 +1207,10 @@ export function normalizePokemonData(rawData, speciesData = null, evolutionData 
   const baseFriendship = speciesData?.base_happiness ?? null;
   const baseExp = rawData.base_experience ?? null;
   const growthRate = speciesData?.growth_rate?.name
-    ? formatPokemonName(speciesData.growth_rate.name)
+    ? formatGameTerm(speciesData.growth_rate.name)
     : "Medium";
   const eggGroups =
-    speciesData?.egg_groups?.map((g) => formatPokemonName(g.name)) || ["Undiscovered"];
+    speciesData?.egg_groups?.map((g) => formatGameTerm(g.name)) || ["Undiscovered"];
   const genderRate = speciesData?.gender_rate ?? -1;
   const hatchCounter = speciesData?.hatch_counter ?? null;
 
@@ -1212,7 +1234,7 @@ export function normalizePokemonData(rawData, speciesData = null, evolutionData 
     }));
 
     return {
-      name: formatPokemonName(m.move.name),
+      name: formatGameTerm(m.move.name),
       rawName: m.move.name,
       versions,
     };

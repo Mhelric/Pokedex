@@ -1,0 +1,945 @@
+/* ==========================================================================
+   POLISH LAYER (loaded last)
+   Full-screen tabs, game-coloured filter, header LEDs,
+   typing bounce, springy feedback and the detail-modal touches.
+   Every animation here is transform/opacity only (compositor work, no
+   repaints) and nothing loops except three tiny LED glows.
+   ========================================================================== */
+
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+@property --g1 { syntax: "<color>"; inherits: true; initial-value: #ef5350; }
+@property --g2 { syntax: "<color>"; inherits: true; initial-value: #ef5350; }
+
+/* --------------------------------------------------------------------------
+   1. HEADER: logo text gone, LEDs blink again (opacity-only glow layers)
+   -------------------------------------------------------------------------- */
+.pokedex-led {
+  position: relative;
+  animation: none !important;
+}
+.pokedex-led::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, var(--led-glow, rgba(255, 255, 255, 0.9)) 35%, transparent 72%);
+  opacity: 0.12;
+  will-change: opacity;
+  animation: ledGlow 2.4s ease-in-out infinite;
+}
+.pokedex-led.led-red::after { animation-delay: 0s; }
+.pokedex-led.led-yellow::after { animation-delay: 0.4s; }
+.pokedex-led.led-green::after { animation-delay: 0.8s; }
+@keyframes ledGlow {
+  0%, 55%, 100% { opacity: 0.12; }
+  18%, 26% { opacity: 1; }
+}
+
+/* --------------------------------------------------------------------------
+   2. FULL SCREENS docked in the app area (between header and nav bar)
+   -------------------------------------------------------------------------- */
+#app {
+  position: relative;
+}
+
+.modal-overlay.app-screen {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  z-index: 60 !important;
+  padding: 0;
+  background: transparent;
+  align-items: stretch;
+  justify-content: stretch;
+  overflow: hidden;
+}
+
+.app-screen > .modal-card,
+.app-screen > .scanner-card,
+.app-screen > .quiz-hub-card {
+  width: 100% !important;
+  max-width: none !important;
+  height: 100%;
+  max-height: none !important;
+  margin: 0;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Content stays a comfortable reading width on big screens */
+.app-screen > .modal-card:not(.pc-box-modal-card):not(.quiz-hub-card),
+.app-screen > .scanner-card {
+  padding: 18px max(16px, calc((100% - 920px) / 2)) 28px !important;
+}
+.app-screen > .pc-box-modal-card {
+  padding: 14px max(14px, calc((100% - 980px) / 2)) 12px !important;
+}
+.app-screen .quiz-hub-body {
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+/* Switching tabs: a short, calm fade with a slight lift, no overshoot.
+   A screen's own background is there at once; only its content fades, so
+   nothing behind it (the dex) can show through mid-switch. */
+.app-screen.screen-enter > * > *:not(.lens-guide):not(.lens-guide-backdrop),
+#app.screen-enter > :not(.app-screen) {
+  animation: screenIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+/* The old pop-in of modal cards must not run on full screens: it faded the
+   whole card from transparent, briefly showing the dex underneath */
+.modal-overlay.app-screen:not(.hidden) > * {
+  animation: none !important;
+}
+@keyframes screenIn {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* While another screen covers the dex, skip the grid completely: no layout,
+   paint or GIF decoding behind the screen. Scroll position is kept. */
+body.screen-open #app > :not(.app-screen),
+body.screen-open #pokemon-grid,
+body.screen-open #back-to-top-btn,
+body.screen-open #search-status-live {
+  content-visibility: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* --------------------------------------------------------------------------
+   4. GAME FILTER: every game in its own colour, button follows the pick
+   -------------------------------------------------------------------------- */
+.game-fab-popover {
+  transform-origin: bottom right;
+  transition: opacity 0.22s ease, transform 0.46s var(--spring-soft), visibility 0.22s !important;
+}
+.game-fab-popover.collapsed {
+  transform: translateY(14px) scale(0.9) !important;
+}
+
+.game-gen-label,
+.game-fab-popover .game-pill-btn {
+  transition: opacity 0.28s ease, transform 0.42s var(--spring), background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.25s ease;
+  transition-delay: calc(min(var(--i, 0), 14) * 16ms);
+}
+.game-fab-popover.collapsed .game-gen-label,
+.game-fab-popover.collapsed .game-pill-btn {
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  transition-delay: 0s;
+}
+
+.game-pill-btn[style*="--g1"] {
+  position: relative;
+  padding-left: 28px;
+  text-align: left;
+}
+.game-pill-btn[style*="--g1"]::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--g1) 0 50%, var(--g2) 50% 100%);
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9), 0 0 0 2.5px rgba(15, 23, 42, 0.14);
+}
+html:not([data-theme="retro-gb"]) .modal-floating-game .game-pill-btn[style*="--g1"]:hover {
+  border-color: var(--g1) !important;
+  box-shadow: inset 3px 0 0 var(--g1);
+}
+html:not([data-theme="retro-gb"]) .modal-floating-game .game-pill-btn.active[style*="--g1"] {
+  background: linear-gradient(110deg, var(--g1) 0%, var(--g1) 38%, var(--g2) 62%, var(--g2) 100%) !important;
+  border-color: transparent !important;
+  color: var(--g-ink) !important;
+  text-shadow: var(--g-shadow, none);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--g1) 45%, transparent) !important;
+  animation: pillPop 0.4s var(--spring);
+}
+.game-pill-btn.active[style*="--g1"]::before {
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.95);
+}
+@keyframes pillPop {
+  0% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
+html:not([data-theme="retro-gb"]) .modal-floating-game .game-fab-btn.game-colored[style*="--g1"] {
+  background: linear-gradient(120deg, var(--g1) 0%, var(--g1) 35%, var(--g2) 65%, var(--g2) 100%) !important;
+  border-color: color-mix(in srgb, var(--g1) 70%, #000000) !important;
+  color: var(--g-ink) !important;
+  text-shadow: var(--g-shadow, none);
+  box-shadow: 0 8px 22px color-mix(in srgb, var(--g1) 42%, transparent) !important;
+  transition: --g1 0.5s ease, --g2 0.5s ease, color 0.3s ease, transform 0.35s var(--spring), box-shadow 0.4s ease !important;
+}
+.game-fab-btn.picked {
+  animation: fabPop 0.55s var(--spring);
+}
+.game-fab-btn.picked #game-fab-label {
+  display: inline-block;
+  animation: fabLabelIn 0.4s var(--spring);
+}
+@keyframes fabPop {
+  0% { transform: scale(1); }
+  30% { transform: scale(0.9); }
+  70% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+@keyframes fabLabelIn {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}
+#game-fab-label {
+  white-space: nowrap;
+}
+
+/* --------------------------------------------------------------------------
+   5. TYPING BOUNCE + SPRINGY FEEDBACK
+   -------------------------------------------------------------------------- */
+.search-box-wrapper {
+  transition: box-shadow 0.3s ease, transform 0.4s var(--spring);
+}
+.search-box-wrapper:focus-within {
+  transform: translateY(-1px);
+}
+.key-bounce-a { animation: keyBounceA 0.3s var(--spring); }
+.key-bounce-b { animation: keyBounceB 0.3s var(--spring); }
+@keyframes keyBounceA {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.988, 0.965); }
+  100% { transform: scale(1); }
+}
+@keyframes keyBounceB {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.988, 0.965); }
+  100% { transform: scale(1); }
+}
+
+.btn-primary, .btn-secondary, .btn-pc-clear, .btn-pc-view, .btn-pc-uncheck,
+.modal-action-btn, .modal-step-btn, .filter-toggle-btn, .search-clear-btn,
+.settings-btn, .header-dex-pill, .dropdown-trigger, .filter-reset-btn,
+.qh-choice, .qh-chip, .pc-float-btn, .tab-btn, .settings-radio-pill,
+.settings-action-btn, .game-option-btn, .modal-cry-btn, .shiny-toggle-btn,
+.variety-card-item, .volume-mute-btn {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 0.35s, 0.2s, 0.2s, 0.2s, 0.25s, 0.2s;
+  transition-timing-function: var(--spring), ease, ease, ease, ease, ease;
+}
+.btn-primary:active, .btn-secondary:active, .btn-pc-clear:active, .btn-pc-view:active,
+.btn-pc-uncheck:active, .modal-action-btn:active, .filter-toggle-btn:active,
+.search-clear-btn:active, .settings-btn:active, .header-dex-pill:active,
+.dropdown-trigger:active, .filter-reset-btn:active, .qh-choice:active, .qh-chip:active,
+.pc-float-btn:active, .tab-btn:active, .settings-radio-pill:active,
+.settings-action-btn:active, .game-option-btn:active, .variety-card-item:active,
+.volume-mute-btn:active {
+  transform: scale(0.95) !important;
+  transition-duration: 0.08s;
+}
+
+/* Overlays pop in with a little spring */
+.modal-overlay:not(.hidden):not(.app-screen) > .modal-card {
+  animation: modalPopIn 0.42s var(--spring-soft) both;
+}
+@keyframes modalPopIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.95); }
+  to { opacity: 1; transform: none; }
+}
+
+/* --------------------------------------------------------------------------
+   6. DETAIL MODAL: Poké Ball backdrop, cry button
+   -------------------------------------------------------------------------- */
+.modal-image-container {
+  position: relative;
+  isolation: isolate;
+}
+.modal-pokeball-bg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(92%, 290px);
+  height: auto;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  color: rgba(15, 23, 42, 0.065);
+  z-index: -1;
+  pointer-events: none;
+  animation: pokeballIn 0.8s var(--spring-soft) both;
+}
+@keyframes pokeballIn {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(-70deg) scale(0.7); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(0) scale(1); }
+}
+[data-theme="classic-dark"] .modal-pokeball-bg { color: rgba(255, 255, 255, 0.06); }
+[data-theme="retro-gb"] .modal-pokeball-bg { color: var(--gb-dark); opacity: 0.18; animation: none; }
+[data-theme="bloom"] .modal-pokeball-bg { color: rgba(219, 39, 119, 0.08); }
+
+.modal-cry-btn {
+  width: 36px !important;
+  height: 36px !important;
+  flex-shrink: 0;
+}
+.modal-cry-btn .cry-svg {
+  width: 20px;
+  height: 20px;
+  overflow: visible;
+}
+.modal-cry-btn .cry-svg path:nth-of-type(n + 2) {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.modal-cry-btn.crying {
+  background: #ef5350 !important;
+  border-color: #ef5350 !important;
+  color: #ffffff !important;
+}
+.modal-cry-btn.crying .cry-svg path:nth-of-type(2) { animation: cryWave 0.7s ease-in-out infinite; }
+.modal-cry-btn.crying .cry-svg path:nth-of-type(3) { animation: cryWave 0.7s ease-in-out 0.15s infinite; }
+@keyframes cryWave {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+
+/* --------------------------------------------------------------------------
+   7. NO WRAPPING: short labels stay on one line on small screens
+   -------------------------------------------------------------------------- */
+.badge-subtle,
+.move-type,
+.move-level,
+.tab-btn,
+.game-pill-btn,
+.results-count-badge,
+.filter-reset-btn,
+.modal-action-btn span,
+.ability-badge,
+.pill-name,
+.pill-multiplier,
+.matchup-pill,
+.type-badge,
+.header-dex-pill,
+.qh-chip {
+  white-space: nowrap;
+}
+.move-row td.move-type {
+  width: 1%;
+}
+@media (max-width: 420px) {
+  .badge-subtle {
+    font-size: 0.68rem;
+    padding-inline: 7px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Motion off
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .pc-ball-spin,
+  .pokedex-led::after,
+  .app-screen:not(.hidden),
+  .app-screen.screen-enter *,
+  #app.screen-enter > *,
+  .key-bounce-a,
+  .key-bounce-b,
+  .modal-overlay:not(.hidden) > .modal-card,
+  .modal-pokeball-bg,
+  .game-fab-btn.picked {
+    animation: none !important;
+  }
+}
+
+
+
+/* Detail action bar: full labels on small phones instead of "Mark Cau…" */
+@media (max-width: 480px) {
+  .modal-bottom-action-bar .modal-action-btn span {
+    overflow: visible;
+    text-overflow: clip;
+    font-size: clamp(0.58rem, 2.7vw, 0.68rem);
+    letter-spacing: -0.1px;
+  }
+  .modal-bottom-action-bar .modal-action-btn {
+    padding: 0 2px;
+  }
+}
+
+/* Dark mode: text that was still dark-on-dark */
+[data-theme="classic-dark"] .data-list strong,
+[data-theme="classic-dark"] .data-list dd,
+[data-theme="classic-dark"] .empty-title,
+[data-theme="classic-dark"] .team-empty-state strong {
+  color: var(--dark-text) !important;
+}
+
+/* Card names shrink to fit their card instead of "Charman…" (pure CSS:
+   container width / name length; ellipsis only below a readable floor) */
+.pokemon-grid .pokemon-card {
+  container-type: inline-size;
+}
+.pokemon-grid .pokemon-card .pokemon-name {
+  font-size: clamp(0.62rem, calc((100cqi - 12px) / (var(--name-len, 10) * 0.55)), 0.96rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.pokemon-grid.pc-box-layout .pokemon-card .pokemon-name {
+  font-size: clamp(0.56rem, calc((100cqi - 8px) / (var(--name-len, 10) * 0.55)), 0.72rem);
+}
+
+/* --------------------------------------------------------------------------
+   PC BOX: follows the UI theme, with a slow Poké Ball turning behind the box.
+   The ball is one SVG layer, rotated on the compositor. It only exists while
+   the PC screen is open (display:none otherwise), so it costs nothing then.
+   -------------------------------------------------------------------------- */
+.pc-box-stage { isolation: isolate; }
+.pc-ball-spin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(78%, 360px);
+  height: auto;
+  aspect-ratio: 1;
+  margin: calc(min(78%, 360px) / -2) 0 0 calc(min(78%, 360px) / -2);
+  color: rgba(56, 189, 248, 0.07);
+  z-index: 1;
+  pointer-events: none;
+  animation: pcBallSpin 36s linear infinite;
+}
+@keyframes pcBallSpin {
+  to { transform: rotate(360deg); }
+}
+/* Slots and messages sit above the ball, the drawer and menus above both */
+.pc-storage-grid > *,
+.pc-storage-wallpaper > .status-message {
+  position: relative;
+  z-index: 1;
+}
+.pc-floating-controls { z-index: 25; }
+
+/* Default (light) theme: red and white like the rest of the app */
+html:not([data-theme]) #caught-modal .pc-box-modal-card {
+  background: #f8fafc;
+  color: #0f172a;
+}
+html:not([data-theme]) #caught-modal .pc-box-header,
+html:not([data-theme]) #caught-modal .pc-box-footer { border-color: #e2e8f0; }
+html:not([data-theme]) #caught-modal .pc-box-header h2 { color: #0f172a; }
+html:not([data-theme]) #caught-modal .pc-storage-grid-container {
+  background: #ffffff;
+  border: 1.5px solid #fecaca;
+}
+html:not([data-theme]) #caught-modal .pc-storage-wallpaper {
+  background: radial-gradient(circle at 50% 40%, #ffffff 0%, #fff5f5 70%, #fee2e2 100%);
+}
+html:not([data-theme]) #caught-modal .pc-ball-spin { color: rgba(239, 83, 80, 0.08); }
+html:not([data-theme]) #caught-modal .pc-box-slot {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: #fee2e2;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+html:not([data-theme]) #caught-modal .pc-box-slot:hover {
+  border-color: #ef5350;
+  background: #fff1f1;
+}
+html:not([data-theme]) #caught-modal .pc-box-slot.active {
+  border-color: #ef5350;
+  background: #fee2e2;
+  box-shadow: 0 0 0 2px rgba(239, 83, 80, 0.25);
+}
+html:not([data-theme]) #caught-modal .status-message { color: #0f172a; }
+html:not([data-theme]) #caught-modal .pc-footer-label { color: #0f172a; }
+html:not([data-theme]) #caught-modal .pc-slide-drawer {
+  background: #ffffff;
+  border-right-color: #fecaca;
+  box-shadow: none;
+}
+html:not([data-theme]) #caught-modal .pc-slide-drawer.open { box-shadow: 10px 0 30px rgba(239, 83, 80, 0.12); }
+html:not([data-theme]) #caught-modal .pc-storage-grid-container::before,
+html:not([data-theme]) #caught-modal .pc-storage-grid-container::after,
+html:not([data-theme]) #caught-modal .pc-storage-wallpaper::before,
+html:not([data-theme]) #caught-modal .pc-storage-wallpaper::after { display: none; }
+html:not([data-theme]) #caught-modal .pc-drawer-close { background: #f1f5f9; color: #64748b; }
+html:not([data-theme]) #caught-modal .pc-drawer-close:hover { background: #ef4444; color: #ffffff; }
+html:not([data-theme]) #caught-modal .pc-summary-badge { color: #dc2626; background: #fee2e2; }
+html:not([data-theme]) #caught-modal .pc-mon-name { color: #0f172a; }
+html:not([data-theme]) #caught-modal .pc-mon-genus,
+html:not([data-theme]) #caught-modal .pc-stat-item { color: #64748b; }
+html:not([data-theme]) #caught-modal .pc-summary-stats { background: #f8fafc; border: 1px solid #e2e8f0; }
+html:not([data-theme]) #caught-modal .pc-stat-item strong { color: #0f172a; }
+html:not([data-theme]) #caught-modal .btn-pc-view { background: #ef5350; color: #ffffff; }
+html:not([data-theme]) #caught-modal .btn-pc-view:hover { background: #dc2626; }
+html:not([data-theme]) #caught-modal .btn-pc-uncheck { background: #fff1f1; color: #dc2626; border-color: #fecaca; }
+html:not([data-theme]) #caught-modal .btn-pc-uncheck:hover { background: #ef4444; color: #ffffff; }
+html:not([data-theme]) #caught-modal .pc-float-btn {
+  background: #ffffff;
+  border-color: #ef5350;
+  color: #ef5350;
+  box-shadow: 0 4px 12px rgba(239, 83, 80, 0.18);
+}
+html:not([data-theme]) #caught-modal .pc-float-btn:hover { background: #ef5350; color: #ffffff; }
+html:not([data-theme]) #caught-modal .pc-gen-menu,
+html:not([data-theme]) #caught-modal .pc-filter-menu {
+  background: #ffffff;
+  border-color: #fecaca;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.12);
+}
+html:not([data-theme]) #caught-modal .pc-gen-option { color: #475569; }
+html:not([data-theme]) #caught-modal .pc-gen-option:hover,
+html:not([data-theme]) #caught-modal .pc-gen-option.active { background: #fee2e2; color: #dc2626; }
+html:not([data-theme]) #caught-modal .pc-menu-heading { color: #94a3b8; }
+html:not([data-theme]) #caught-modal .pc-criteria-btn { background: #f8fafc; border-color: #e2e8f0; color: #334155; }
+html:not([data-theme]) #caught-modal .pc-criteria-btn.active { background: #ef5350; border-color: #ef5350; color: #ffffff; }
+html:not([data-theme]) #caught-modal .pc-menu-divider { background: #f1f5f9; }
+html:not([data-theme]) #caught-modal .pc-radio-bullet { color: #334155; }
+html:not([data-theme]) #caught-modal .pc-radio-bullet input { accent-color: #ef5350; }
+html:not([data-theme]) #caught-modal .pc-footer-count { color: #64748b; }
+html:not([data-theme]) #caught-modal .pc-footer-count strong { color: #dc2626; }
+html:not([data-theme]) #caught-modal .pc-progress-track { background: #f1f5f9; border-color: #e2e8f0; }
+html:not([data-theme]) #caught-modal .caught-progress-percent { color: #15803d; }
+
+[data-theme="retro-gb"] .pc-ball-spin { color: var(--gb-dark); opacity: 0.16; }
+[data-theme="bloom"] .pc-ball-spin { color: rgba(219, 39, 119, 0.08); }
+[data-theme="retro-gb"] #caught-modal .status-message { color: var(--gb-darkest); }
+[data-theme="bloom"] #caught-modal .pc-footer-count strong { color: var(--bloom-accent-deep); }
+/* A closed drawer sits just off the left edge: its shadow must not show */
+.pc-slide-drawer:not(.open) { box-shadow: none !important; }
+/* As a full screen, the box fills the height instead of leaving a gap */
+.app-screen .pc-box-stage {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  max-height: none;
+}
+
+/* --------------------------------------------------------------------------
+   POKÉDEX LENS (camera scanner): a device screen, not a form. No prose on
+   the main view: a bezel-framed viewfinder, a one-line HUD readout and
+   icon controls. The how-to lives in a step-by-step side panel.
+   -------------------------------------------------------------------------- */
+#scanner-modal .lens-device {
+  --lens-shell: #f8fafc;
+  --lens-bezel: linear-gradient(160deg, #ef5350 0%, #d32f2f 100%);
+  --lens-bezel-edge: rgba(127, 29, 29, 0.55);
+  --lens-accent: #ef5350;
+  --lens-accent-soft: #fee2e2;
+  --lens-ink: #0f172a;
+  --lens-muted: #64748b;
+  --lens-panel: #ffffff;
+  --lens-line: #e2e8f0;
+  --lens-hud: #ffffff;
+  --lens-sweep: #ff4d4d;
+  background: var(--lens-shell);
+  color: var(--lens-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  overflow: hidden;
+  text-align: center;
+}
+[data-theme="classic-dark"] #scanner-modal .lens-device {
+  --lens-shell: var(--dark-surface);
+  --lens-bezel: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+  --lens-bezel-edge: #334155;
+  --lens-accent: #38bdf8;
+  --lens-accent-soft: rgba(56, 189, 248, 0.14);
+  --lens-ink: #f1f5f9;
+  --lens-muted: #94a3b8;
+  --lens-panel: #172036;
+  --lens-line: #334155;
+  --lens-hud: #7dd3fc;
+  --lens-sweep: #38bdf8;
+}
+[data-theme="bloom"] #scanner-modal .lens-device {
+  --lens-shell: #fff7fa;
+  --lens-bezel: linear-gradient(160deg, var(--bloom-accent) 0%, var(--bloom-accent-deep) 100%);
+  --lens-bezel-edge: rgba(157, 23, 77, 0.4);
+  --lens-accent: var(--bloom-accent-deep);
+  --lens-accent-soft: #fce7f3;
+  --lens-ink: var(--bloom-text);
+  --lens-muted: var(--bloom-text-muted);
+  --lens-panel: #ffffff;
+  --lens-line: var(--bloom-border);
+  --lens-hud: #fce7f3;
+  --lens-sweep: #f472b6;
+}
+[data-theme="retro-gb"] #scanner-modal .lens-device {
+  --lens-shell: var(--gb-lightest);
+  --lens-bezel: var(--gb-dark);
+  --lens-bezel-edge: var(--gb-darkest);
+  --lens-accent: var(--gb-darkest);
+  --lens-accent-soft: var(--gb-light);
+  --lens-ink: var(--gb-darkest);
+  --lens-muted: var(--gb-dark);
+  --lens-panel: var(--gb-lightest);
+  --lens-line: var(--gb-darkest);
+  --lens-hud: var(--gb-lightest);
+  --lens-sweep: var(--gb-light);
+}
+
+/* Indicator lights over the screen, like the handheld's */
+.lens-leds {
+  display: flex;
+  gap: 7px;
+  width: min(100%, 588px, calc(50dvh * 4 / 3 + 28px));
+}
+.lens-leds i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+}
+.lens-leds i:nth-child(2) { background: #facc15; box-shadow: 0 0 6px rgba(250, 204, 21, 0.6); }
+.lens-leds i:nth-child(3) { background: #22c55e; box-shadow: 0 0 6px rgba(34, 197, 94, 0.6); }
+[data-theme="retro-gb"] .lens-leds i { background: var(--gb-darkest); box-shadow: none; }
+
+/* Bezel + screen */
+.lens-bezel {
+  width: min(100%, 588px, calc(50dvh * 4 / 3 + 28px));
+  padding: 14px 14px 10px;
+  border-radius: 22px;
+  background: var(--lens-bezel);
+  border: 1px solid var(--lens-bezel-edge);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+[data-theme="retro-gb"] .lens-bezel { border-width: 3px; border-radius: 10px; box-shadow: 5px 5px 0 var(--gb-darkest); }
+#scanner-modal .lens-screen {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  border-radius: 12px;
+  background: #05070d;
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.55), inset 0 0 24px rgba(0, 0, 0, 0.6);
+}
+#scanner-modal .lens-screen video { display: block; }
+.lens-bezel-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+  padding: 8px 6px 0;
+}
+.lens-bezel-foot i {
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+/* Reticle: four corner brackets, a centre mark and a sweeping beam */
+.lens-reticle {
+  position: absolute;
+  inset: 13% 15%;
+  pointer-events: none;
+}
+.lens-corner {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--lens-hud);
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, 0.6));
+}
+.lens-corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 8px; }
+.lens-corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 8px; }
+.lens-corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 8px; }
+.lens-corner.br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 8px; }
+.lens-cross {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  opacity: 0.7;
+  background:
+    linear-gradient(var(--lens-hud), var(--lens-hud)) center / 2px 100% no-repeat,
+    linear-gradient(var(--lens-hud), var(--lens-hud)) center / 100% 2px no-repeat;
+}
+.lens-sweep {
+  position: absolute;
+  inset: 0;
+  animation: lensSweep 2.4s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.lens-sweep::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--lens-sweep);
+  box-shadow: 0 0 8px var(--lens-sweep), 0 0 18px var(--lens-sweep);
+}
+@keyframes lensSweep {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(0, 100%, 0); }
+}
+
+/* HUD readout: one short line inside the screen */
+#scanner-modal .lens-status {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: calc(100% - 20px);
+  padding: 5px 12px 5px 10px;
+  border-radius: 999px;
+  background: rgba(5, 7, 13, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc !important;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#scanner-modal .lens-status::before {
+  content: "";
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+#scanner-modal .lens-status[data-state="ready"]::before { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+#scanner-modal .lens-status[data-state="busy"]::before { background: #facc15; box-shadow: 0 0 6px #facc15; animation: lensBlink 0.9s steps(2, start) infinite; }
+#scanner-modal .lens-status[data-state="found"]::before { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
+#scanner-modal .lens-status[data-state="warn"]::before { background: #f87171; box-shadow: 0 0 6px #f87171; }
+#scanner-modal .lens-status .scanner-status-icon { display: none; }
+@keyframes lensBlink { to { visibility: hidden; } }
+
+/* Controls: upload · shutter · guide */
+#scanner-modal .lens-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+}
+.lens-side-btn {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--lens-panel);
+  border: 1.5px solid var(--lens-line);
+  color: var(--lens-ink);
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  transition: transform 0.18s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+.lens-side-btn svg { width: 22px; height: 22px; }
+.lens-side-btn:hover,
+.lens-side-btn[aria-expanded="true"] {
+  border-color: var(--lens-accent);
+  color: var(--lens-accent);
+}
+.lens-side-btn:active { transform: scale(0.92); }
+.lens-side-btn:focus-visible,
+.lens-shutter:focus-visible { outline: 3px solid var(--lens-accent); outline-offset: 3px; }
+
+/* Shutter: a Poké Ball you press */
+.lens-shutter {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  padding: 0;
+  border-radius: 50%;
+  border: 4px solid var(--lens-ink);
+  background: linear-gradient(to bottom, var(--lens-accent) 0 46%, var(--lens-ink) 46% 54%, #ffffff 54% 100%);
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.22);
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
+}
+.lens-shutter-core {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 4px solid var(--lens-ink);
+  transition: background-color 0.2s ease;
+}
+.lens-shutter:hover .lens-shutter-core { background: #f1f5f9; }
+.lens-shutter:active { transform: scale(0.93); }
+.lens-shutter:disabled { cursor: progress; }
+.lens-shutter:disabled .lens-shutter-core {
+  background: var(--lens-accent);
+  animation: lensBlink 0.6s steps(2, start) infinite;
+}
+[data-theme="classic-dark"] .lens-shutter { border-color: #0b0f19; }
+[data-theme="classic-dark"] .lens-shutter-core { border-color: #0b0f19; }
+
+/* Step-by-step guide: side panel on wide screens, bottom sheet on phones */
+.lens-guide-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.32);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+  z-index: 5;
+}
+.lens-guide {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(340px, 88%);
+  padding: 20px 18px;
+  background: var(--lens-panel);
+  border-left: 1px solid var(--lens-line);
+  box-shadow: -14px 0 34px rgba(15, 23, 42, 0.16);
+  text-align: left;
+  overflow-y: auto;
+  z-index: 6;
+  transform: translate3d(104%, 0, 0);
+  visibility: hidden;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s;
+}
+#scanner-modal.guide-open .lens-guide {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s;
+}
+#scanner-modal.guide-open .lens-guide-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (max-width: 599px) {
+  .lens-guide {
+    top: auto;
+    left: 0;
+    width: auto;
+    max-height: 78%;
+    border-left: 0;
+    border-top: 1px solid var(--lens-line);
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -14px 34px rgba(15, 23, 42, 0.16);
+    transform: translate3d(0, 104%, 0);
+  }
+}
+.lens-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.lens-guide-head h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--lens-ink);
+}
+.lens-guide-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--lens-line);
+  background: transparent;
+  color: var(--lens-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.lens-guide-close svg { width: 16px; height: 16px; }
+.lens-guide-close:hover { color: var(--lens-accent); border-color: var(--lens-accent); }
+.lens-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: lens-step;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lens-step {
+  counter-increment: lens-step;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--lens-line);
+  background: var(--lens-shell);
+}
+.lens-step-icon {
+  position: relative;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--lens-accent-soft);
+  color: var(--lens-accent);
+}
+.lens-step-icon svg { width: 22px; height: 22px; }
+.lens-step-icon::after {
+  content: counter(lens-step);
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--lens-accent);
+  color: #ffffff;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
+[data-theme="retro-gb"] .lens-step-icon::after { color: var(--gb-lightest); }
+[data-theme="classic-dark"] .lens-step-icon::after { color: #0b0f19; }
+.lens-step-text {
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--lens-ink);
+}
+#scanner-modal.guide-open .lens-step {
+  animation: screenIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+#scanner-modal.guide-open .lens-step:nth-child(2) { animation-delay: 0.04s; }
+#scanner-modal.guide-open .lens-step:nth-child(3) { animation-delay: 0.08s; }
+#scanner-modal.guide-open .lens-step:nth-child(4) { animation-delay: 0.12s; }
+#scanner-modal.guide-open .lens-step:nth-child(5) { animation-delay: 0.16s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lens-sweep,
+  #scanner-modal .lens-status::before,
+  .lens-shutter-core,
+  #scanner-modal.guide-open .lens-step {
+    animation: none !important;
+  }
+  .lens-guide { transition: none; }
+}

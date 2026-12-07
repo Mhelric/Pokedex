@@ -122,3 +122,15 @@ export function clearTeam() {
   teamIds = [];
   saveTeamToStorage();
 }
+/**
+ * Replaces the whole team (used when switching between saved teams).
+ */
+export function setTeamIds(ids = []) {
+  const clean = [];
+  for (const raw of ids) {
+    const id = Number(raw);
+    if (Number.isInteger(id) && id > 0 && !clean.includes(id) && clean.length < 6) clean.push(id);
+  }
+  teamIds = clean;
+  saveTeamToStorage();
+}

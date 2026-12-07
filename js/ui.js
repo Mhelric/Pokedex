@@ -9,91 +9,24 @@ import {
   fixSpriteUrl,
   buildSpriteFallbacks,
   toShowdownSpriteSlug,
+  formatGameTerm,
 } from "./api.js";
 import { getTeam, getTeamIds } from "./team.js";
 import { isPokemonCaught, isPokemonFavorite } from "./storage.js";
 import { escapeHtml, thumbImage } from "./utils.js";
+import { getGameOptions, findGameOption, gameColorStyle } from "./game-versions.js";
 import { svgIcon, typeIcon, typeBadge, evolutionItemImg, evolutionConditionIcons } from "./icons.js";
 
-export const GAME_VERSIONS = [
-  {
-    value: "scarlet-violet",
-    label: "Scarlet / Violet (Gen 9)",
-    moveGroups: ["scarlet-violet"],
-    flavorVersions: ["scarlet", "violet"],
-  },
-  {
-    value: "sword-shield",
-    label: "Sword / Shield (Gen 8)",
-    moveGroups: ["sword-shield", "brilliant-diamond-and-shining-pearl", "legends-arceus"],
-    flavorVersions: ["sword", "shield", "legends-arceus"],
-  },
-  {
-    value: "sun-moon",
-    label: "Sun / Moon (Gen 7)",
-    moveGroups: ["sun-moon", "ultra-sun-ultra-moon", "lets-go-pikachu-lets-go-eevee"],
-    flavorVersions: ["sun", "moon", "ultra-sun", "ultra-moon", "lets-go-pikachu", "lets-go-eevee"],
-  },
-  {
-    value: "x-y",
-    label: "X / Y (Gen 6)",
-    moveGroups: ["x-y", "omega-ruby-alpha-sapphire"],
-    flavorVersions: ["x", "y", "omega-ruby", "alpha-sapphire"],
-  },
-  {
-    value: "black-white",
-    label: "Black / White (Gen 5)",
-    moveGroups: ["black-white", "black-2-white-2"],
-    flavorVersions: ["black", "white", "black-2", "white-2"],
-  },
-  {
-    value: "diamond-pearl",
-    label: "Diamond / Pearl (Gen 4)",
-    moveGroups: ["diamond-pearl", "platinum", "heartgold-soulsilver"],
-    flavorVersions: ["diamond", "pearl", "platinum", "heartgold", "soulsilver"],
-  },
-  {
-    value: "ruby-sapphire",
-    label: "Ruby / Sapphire (Gen 3)",
-    moveGroups: ["ruby-sapphire", "emerald", "firered-leafgreen", "colosseum", "xd"],
-    flavorVersions: ["ruby", "sapphire", "emerald", "firered", "leafgreen"],
-  },
-  {
-    value: "gold-silver",
-    label: "Gold / Silver / Crystal (Gen 2)",
-    moveGroups: ["gold-silver", "crystal"],
-    flavorVersions: ["gold", "silver", "crystal"],
-  },
-  {
-    value: "red-blue",
-    label: "Red / Blue / Yellow (Gen 1)",
-    moveGroups: ["red-blue", "yellow"],
-    flavorVersions: ["red", "blue", "yellow"],
-  },
-];
+export { getDefaultGameValue } from "./game-versions.js";
 
-export function getShortGameLabel(selectedVersion) {
-  const matched = GAME_VERSIONS.find((g) => g.value === selectedVersion);
-  const match = matched?.label.match(/\((Gen \d+)\)/i);
-  return match ? match[1] : "Gen 9";
+export { gameColorStyle } from "./game-versions.js";
+
+// Floating button label, e.g. "Gen 3 · Emerald"
+export function getGameFabLabel(pokemon, selectedGame) {
+  const option = findGameOption(pokemon, selectedGame);
+  return option ? `Gen ${option.gen} · ${option.short}` : "Game";
 }
 
-function getTeamSynergy(teamList) {
-  const weaknessCounts = {};
-  const resistanceCounts = {};
-
-  teamList.forEach((pokemon) => {
-    const { weaknesses, resistances } = getTypeMatchups(pokemon.types);
-    weaknesses.forEach((w) => {
-      weaknessCounts[w.type] = (weaknessCounts[w.type] || 0) + 1;
-    });
-    resistances.forEach((r) => {
-      resistanceCounts[r.type] = (resistanceCounts[r.type] || 0) + 1;
-    });
-  });
-
-  return { weaknessCounts, resistanceCounts };
-}
 
 export function createPokemonCard(pokemon, spriteMode = "artwork") {
   const formattedId = `#${String(pokemon.id).padStart(3, "0")}`;
@@ -141,7 +74,7 @@ export function createPokemonCard(pokemon, spriteMode = "artwork") {
         <img src="${displayImage}" data-fallbacks="${escapeHtml(cardFallbacks)}" alt="${escapeHtml(pokemon.name)}" class="card-image" loading="lazy" decoding="async" />
       </div>
 
-      <h3 class="pokemon-name">${pokemon.name}</h3>
+      <h3 class="pokemon-name" style="--name-len:${String(pokemon.name).length}">${pokemon.name}</h3>
       <p class="pokemon-genus">${pokemon.genus}</p>
       
       <div class="card-types">
@@ -487,12 +420,15 @@ export function buildEvolutionTreeHtml(evoNode, currentRawName, varieties = []) 
 export function getFilteredMoves(pokemon, selectedVersion, methodCategory) {
   if (!pokemon.moves || pokemon.moves.length === 0) return [];
 
-  const matchedGameObj = GAME_VERSIONS.find((g) => g.value === selectedVersion);
-  const targetGroups = matchedGameObj ? matchedGameObj.moveGroups : [selectedVersion];
+  const targetGroups = findGameOption(pokemon, selectedVersion)?.moveGroups || [];
 
   return pokemon.moves
     .map((m) => {
-      let detail = m.versions.find((v) => targetGroups.includes(v.versionGroup));
+      let detail = null;
+      for (const group of targetGroups) {
+        detail = m.versions.find((v) => v.versionGroup === group);
+        if (detail) break;
+      }
 
       if (!detail && m.versions.length > 0) {
         detail = m.versions[m.versions.length - 1];
@@ -522,19 +458,10 @@ export function getFilteredMoves(pokemon, selectedVersion, methodCategory) {
 }
 
 export function getPokemonFlavorText(pokemon, selectedVersion) {
-  if (!pokemon.flavorTextEntries || pokemon.flavorTextEntries.length === 0) {
-    return pokemon.description || "No Pokédex description available.";
-  }
-
-  const matchedGame = GAME_VERSIONS.find((g) => g.value === selectedVersion);
-  if (matchedGame) {
-    const found = pokemon.flavorTextEntries.find((entry) =>
-      matchedGame.flavorVersions.includes(entry.version)
-    );
-    if (found) return found.flavorText;
-  }
-
-  return pokemon.flavorTextEntries[pokemon.flavorTextEntries.length - 1].flavorText;
+  const option = findGameOption(pokemon, selectedVersion);
+  if (option?.flavorText) return option.flavorText;
+  if (option && pokemon.flavorTextEntries?.length) return `No Pokédex entry on record for ${option.label}.`;
+  return pokemon.description || "No Pokédex description available.";
 }
 
 export function renderMoveTableRows(moves, category) {
@@ -547,7 +474,7 @@ export function renderMoveTableRows(moves, category) {
     if (method === "machine") return "TM / HM";
     if (method === "egg") return "Egg Move";
     if (method === "tutor") return "Move Tutor";
-    return formatPokemonName(method);
+    return formatGameTerm(method);
   };
 
   return moves
@@ -568,7 +495,8 @@ export function renderMoveTableRows(moves, category) {
     .join("");
 }
 
-export function renderPokemonModal(pokemon, containerElement, selectedGame = "scarlet-violet", navContext = null) {
+export function renderPokemonModal(pokemon, containerElement, selectedGame = null, navContext = null) {
+  selectedGame = findGameOption(pokemon, selectedGame)?.value || selectedGame;
   const formattedId = `#${String(pokemon.id).padStart(3, "0")}`;
   const primaryType = pokemon.types[0] || "normal";
   const typeBadges = pokemon.types
@@ -678,16 +606,26 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
     `;
   }
 
-  const versionButtonsHtml = GAME_VERSIONS.map(
-    (g) => `
-      <button 
-        type="button" 
-        class="game-pill-btn ${g.value === selectedGame ? 'active' : ''}" 
-        data-game="${g.value}">
-        ${g.label}
-      </button>
-    `
-  ).join("");
+  // Game pills grouped by generation, from the Pokémon's debut generation on
+  const gameOptions = getGameOptions(pokemon);
+  const versionButtonsHtml = [...new Set(gameOptions.map((g) => g.gen))]
+    .map((gen) => `
+      <div class="game-gen-group" role="group" aria-label="Generation ${gen}">
+        <span class="game-gen-label">Gen ${gen}</span>
+        ${gameOptions.filter((g) => g.gen === gen).map((g) => [g, gameOptions.indexOf(g)]).map(([g, i]) => `
+          <button
+            type="button"
+            class="game-pill-btn ${g.value === selectedGame ? "active" : ""}"
+            style="${gameColorStyle(g)};--i:${i}"
+            data-game="${g.value}"
+            role="menuitemradio"
+            aria-checked="${g.value === selectedGame}">
+            ${escapeHtml(g.label)}
+          </button>
+        `).join("")}
+      </div>
+    `)
+    .join("");
 
   const isCaught = isPokemonCaught(pokemon.id);
   const isFav = isPokemonFavorite(pokemon.id);
@@ -707,12 +645,10 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
       : "None";
 
   containerElement.innerHTML = `
-    <div class="modal-nav-strip">
-      <span class="modal-nav-counter">${formattedId}</span>
-    </div>
 
     <div class="modal-top-layout modal-hero-banner type-glow-${primaryType}">
       <div class="modal-image-container modal-image-wrapper">
+        <svg class="modal-pokeball-bg" viewBox="0 0 100 100" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M50 2a48 48 0 0 1 47.8 43.5H66.3a16.5 16.5 0 0 0-32.6 0H2.2A48 48 0 0 1 50 2zM2.2 54.5h31.5a16.5 16.5 0 0 0 32.6 0h31.5A48 48 0 0 1 2.2 54.5zM50 39a11 11 0 1 1 0 22 11 11 0 0 1 0-22z"/></svg>
         <img 
           id="modal-primary-img" 
           src="${normalImg}" 
@@ -732,7 +668,7 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
         <span class="modal-card-id">${formattedId}</span>
         <div class="modal-title-row">
           <h2 class="modal-title" id="pokemon-modal-title">${pokemon.name}</h2>
-          ${pokemon.cry ? `<button class="modal-cry-btn" id="modal-play-cry" title="Play Cry" type="button"><i class="fa-solid fa-volume-high"></i></button>` : ""}
+          ${pokemon.cry ? `<button class="modal-cry-btn" id="modal-play-cry" title="Play cry" aria-label="Play ${escapeHtml(pokemon.name)}'s cry" type="button">${svgIcon("cry", "cry-svg")}</button>` : ""}
         </div>
         <p class="pokemon-genus">${pokemon.genus}</p>
         <div class="card-types">${typeBadges}</div>
@@ -922,12 +858,13 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
       <button
         type="button"
         id="game-fab-btn"
-        class="game-fab-btn"
+        class="game-fab-btn game-colored"
+        style="${gameColorStyle(findGameOption(pokemon, selectedGame))}"
         aria-expanded="false"
         aria-controls="game-fab-popover"
         title="Change Game / Generation">
         <i class="fa-solid fa-gamepad" aria-hidden="true"></i>
-        <span id="game-fab-label">${getShortGameLabel(selectedGame)}</span>
+        <span id="game-fab-label">${escapeHtml(getGameFabLabel(pokemon, selectedGame))}</span>
         <i class="fa-solid fa-chevron-up game-fab-chevron" aria-hidden="true"></i>
       </button>
     `;
@@ -939,7 +876,14 @@ export function renderPokemonModal(pokemon, containerElement, selectedGame = "sc
     cryBtn.addEventListener("click", () => {
       const audio = new Audio(pokemon.cry);
       audio.volume = 0.6;
-      audio.play().catch((err) => console.error("Audio playback error:", err));
+      cryBtn.classList.add("crying");
+      const done = () => cryBtn.classList.remove("crying");
+      audio.addEventListener("ended", done, { once: true });
+      audio.addEventListener("error", done, { once: true });
+      audio.play().catch((err) => {
+        done();
+        console.error("Audio playback error:", err);
+      });
     });
   }
 }
@@ -958,32 +902,6 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
     `;
     return;
   }
-
-  const { weaknessCounts, resistanceCounts } = getTeamSynergy(teamList);
-
-  const sharedWeaknesses = Object.entries(weaknessCounts)
-    .filter(([_, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1]);
-
-  const topResistances = Object.entries(resistanceCounts)
-    .filter(([_, count]) => count >= 2)
-    .sort((a, b) => b[1] - a[1]);
-
-  const formatPill = (type, count, isWeak) => `
-    <div class="synergy-pill ${isWeak ? 'weakness-pill' : 'resistance-pill'}">
-      <span class="type-dot type-${type}">${typeIcon(type)}</span>
-      <span class="pill-name">${type}</span>
-      <span class="pill-count">${count}×</span>
-    </div>
-  `;
-
-  const weaknessBadges = sharedWeaknesses.length > 0
-    ? sharedWeaknesses.map(([type, count]) => formatPill(type, count, true)).join("")
-    : `<p class="synergy-empty-note">No shared team weaknesses ${svgIcon("sparkles", "synergy-sparkle-svg")}</p>`;
-
-  const resistanceBadges = topResistances.length > 0
-    ? topResistances.map(([type, count]) => formatPill(type, count, false)).join("")
-    : `<p class="synergy-empty-note">No shared team resistances</p>`;
 
   const filledCardsHtml = teamList
     .map((pokemon) => {
@@ -1017,49 +935,11 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
 
   const teamCardsHtml = filledCardsHtml + emptySlotsHtml;
 
-  const bstList = teamList
-    .filter((p) => p.stats)
-    .map((p) => Object.values(p.stats).reduce((acc, v) => acc + v, 0));
-  const avgBst = bstList.length > 0
-    ? Math.round(bstList.reduce((acc, v) => acc + v, 0) / bstList.length)
-    : null;
-
   containerElement.innerHTML = `
     <div class="team-cards-wrapper">
       ${teamCardsHtml}
     </div>
 
-    <section class="team-synergy-container">
-      <div class="synergy-header">
-        <div>
-          <h3 class="synergy-title">Defensive Synergy</h3>
-          <span class="synergy-subtitle">Analysis across 2+ squad members</span>
-        </div>
-        ${avgBst !== null ? `<span class="bst-tag">Avg BST: <strong>${avgBst}</strong></span>` : ""}
-      </div>
-
-      <div class="synergy-columns">
-        <div class="synergy-card">
-          <div class="synergy-card-header">
-            <span class="status-indicator alert"></span>
-            <h4>Shared Weaknesses</h4>
-          </div>
-          <div class="synergy-pills-wrap">
-            ${weaknessBadges}
-          </div>
-        </div>
-
-        <div class="synergy-card">
-          <div class="synergy-card-header">
-            <span class="status-indicator safe"></span>
-            <h4>Key Resistances</h4>
-          </div>
-          <div class="synergy-pills-wrap">
-            ${resistanceBadges}
-          </div>
-        </div>
-      </div>
-    </section>
   `;
 }
 

@@ -411,6 +411,10 @@ body,
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5) !important;
 }
 
+[data-theme="classic-dark"] .game-gen-label {
+  color: var(--dark-text-muted);
+}
+
 [data-theme="classic-dark"] .game-pill-btn {
   background: var(--dark-surface-elevated);
   border-color: var(--dark-border);
@@ -1065,6 +1069,10 @@ body,
   border: 3px solid var(--gb-darkest) !important;
   border-radius: 6px !important;
   box-shadow: 4px 4px 0 var(--gb-dark) !important;
+}
+
+[data-theme="retro-gb"] .game-gen-label {
+  color: var(--gb-dark) !important;
 }
 
 [data-theme="retro-gb"] .game-pill-btn {
@@ -2158,6 +2166,10 @@ body[data-theme="bloom"] {
   background: var(--bloom-surface) !important;
   border: 1.5px solid var(--bloom-border) !important;
   box-shadow: 0 10px 26px rgba(244, 114, 182, 0.22) !important;
+}
+
+[data-theme="bloom"] .game-gen-label {
+  color: var(--bloom-text-muted) !important;
 }
 
 [data-theme="bloom"] .game-pill-btn {

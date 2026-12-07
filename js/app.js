@@ -29,17 +29,20 @@ import {
   renderSkeletonGrid,
   renderTeamGrid,
   renderPokemonModal,
-  renderFavoritesGrid,
   getFilteredMoves,
   getPokemonFlavorText,
-  getShortGameLabel,
+  getGameFabLabel,
+  getDefaultGameValue,
   renderError,
   renderMoveTableRows,
 } from "./ui.js";
 import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
-import { initQuizHub, openQuizHub } from "./dexrush.js";
-import { playMusic, stopMusic, syncMusicToggles, duckForVoice } from "./chiptune.js";
+import { initQuizHub, openQuizHub, closeQuizHub } from "./dexrush.js";
+import { renderTeamInsights, renderTeamSlots, initTeamPlanner } from "./team-plan.js";
+import { initFavBook } from "./fav-book.js";
+import { findGameOption, gameColorStyle } from "./game-versions.js";
+import { playMusic, stopMusic, syncMusicToggles, duckForVoice, playSfx } from "./chiptune.js";
 import { escapeHtml } from "./utils.js";
 import { initNativeApkFeatures } from "./native-apk.js";
 import {
@@ -185,7 +188,7 @@ const filterState = {
 let currentActivePokemon = null;
 let activeSelectedBoxPokemon = null;
 
-let currentModalGame = "scarlet-violet";
+let currentModalGame = null; // set per Pokémon to its debut game on open
 let currentMoveCategory = "level-up";
 let spriteDisplayMode = localStorage.getItem("sprite_display_mode") || "artwork";
 
@@ -692,18 +695,35 @@ function syncCardTeamButtons() {
   });
 }
 
+const teamSlotsEl = document.getElementById("team-slots");
+const teamInsightsEl = document.getElementById("team-insights");
+function renderTeamScreen(teamList) {
+  renderTeamGrid(teamList, teamGrid, teamCount);
+  renderTeamSlots(teamSlotsEl);
+  renderTeamInsights(teamList, teamInsightsEl, { teamFull: teamList.length >= 6 });
+}
+
 async function updateTeamUI() {
   syncCollectionBadges();
   syncCardTeamButtons();
   try {
-    const teamList = await hydrateTeam();
-    renderTeamGrid(teamList, teamGrid, teamCount);
+    renderTeamScreen(await hydrateTeam());
   } catch (err) {
     if (err.name !== "AbortError") {
-      renderTeamGrid(getTeam(), teamGrid, teamCount);
+      renderTeamScreen(getTeam());
     }
   }
 }
+
+const teamPlanner = initTeamPlanner({
+  slotsEl: teamSlotsEl,
+  insightsEl: teamInsightsEl,
+  shareBtn: document.getElementById("team-share-btn"),
+  getTeamList: () => getTeam(),
+  onTeamChanged: () => updateTeamUI(),
+  addToTeam,
+  toast: (msg) => showTeamToast(msg),
+});
 
 function refreshFilterIndicator() {
   const hasActiveFilters =
@@ -1003,7 +1023,7 @@ new MutationObserver(() => {
 }).observe(document.body, { attributes: true, attributeFilter: ["class"] });
 
 async function loadScrollBatch(isFirstBatch = false) {
-  if (!isFirstBatch && isGameOpen()) return;
+  if (!isFirstBatch && (isGameOpen() || document.body.classList.contains("screen-open"))) return;
   if (!scrollState.active || scrollState.loading || !scrollState.hasMore) return;
 
   const signal = createBackgroundSignal();
@@ -1448,6 +1468,12 @@ async function openPokemonModal(identifier) {
       return;
     }
 
+    // Default to the Pokédex of the game it debuted in; keep the pick when
+    // only switching forms of the same species
+    const sameSpecies = currentActivePokemon && currentActivePokemon.speciesId === fullPokemon.speciesId;
+    const keepGame = sameSpecies && fullPokemon.flavorTextEntries?.some((e) => currentModalGame?.split("+").includes(e.version));
+    if (!keepGame) currentModalGame = getDefaultGameValue(fullPokemon);
+
     currentActivePokemon = fullPokemon;
     const navContext = getModalNavNeighbors(fullPokemon);
     renderPokemonModal(fullPokemon, modalContent, currentModalGame, navContext);
@@ -1499,7 +1525,7 @@ async function renderFavoritesModal() {
   if (favoritesCount) favoritesCount.textContent = favIds.length;
 
   if (favIds.length === 0) {
-    favoritesGrid.innerHTML = `<div class="modal-empty-state">No favorite Pokémon recorded yet.</div>`;
+    favBook?.empty();
     return;
   }
 
@@ -1508,7 +1534,7 @@ async function renderFavoritesModal() {
   try {
     const { pokemonList } = await fetchPokemonBatch(favIds, 0, favIds.length, signal);
     pokemonList.forEach((p) => fetchedCache.set(p.id, p));
-    renderFavoritesGrid(pokemonList, favoritesGrid);
+    favBook?.render(pokemonList);
   } catch (err) {
     if (err.name !== "AbortError") {
       favoritesGrid.innerHTML = `<p class="error-msg">Failed to load favorites.</p>`;
@@ -1699,8 +1725,36 @@ async function renderPCStorageBox() {
 
 function closeScanner() {
   stopScanner();
+  setScannerGuide(false);
   if (scannerModal) scannerModal.classList.add("hidden");
 }
+
+// Step-by-step scan guide: a side panel (bottom sheet on phones)
+const scannerGuide = document.getElementById("scanner-guide");
+const scannerHelpBtn = document.getElementById("scanner-help-btn");
+function setScannerGuide(open) {
+  if (!scannerGuide) return;
+  scannerModal?.classList.toggle("guide-open", open);
+  scannerGuide.setAttribute("aria-hidden", open ? "false" : "true");
+  scannerHelpBtn?.setAttribute("aria-expanded", open ? "true" : "false");
+  if (open) document.getElementById("scanner-guide-close")?.focus({ preventScroll: true });
+}
+function isScannerGuideOpen() {
+  return !!scannerModal?.classList.contains("guide-open");
+}
+scannerHelpBtn?.addEventListener("click", () => setScannerGuide(!isScannerGuideOpen()));
+document.getElementById("scanner-guide-close")?.addEventListener("click", () => {
+  setScannerGuide(false);
+  scannerHelpBtn?.focus({ preventScroll: true });
+});
+document.getElementById("scanner-guide-backdrop")?.addEventListener("click", () => setScannerGuide(false));
+// The upload button is a <label>: let Enter / Space open the file picker too
+document.querySelector('label[for="image-upload-input"]')?.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    imageUploadInput?.click();
+  }
+});
 
 function closeGameModal() {
   stopMinigame();
@@ -1712,8 +1766,9 @@ function closeGameModal() {
 // ==========================================
 
 document.addEventListener("DOMContentLoaded", async () => {
-  // Modals live at <body> level so a transformed/filtered ancestor can never offset them
-  document.querySelectorAll(".modal-overlay").forEach((m) => {
+  // Modals live at <body> level so a transformed/filtered ancestor can never
+  // offset them. Screens stay inside #app, between the header and the wheel.
+  document.querySelectorAll(".modal-overlay:not(.app-screen)").forEach((m) => {
     if (m.parentElement !== document.body) document.body.appendChild(m);
   });
 
@@ -1799,9 +1854,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   if (headerDexPill) {
     headerDexPill.addEventListener("click", () => {
-      if (navCaughtBtn) {
-        navCaughtBtn.click();
-      }
+      navigateTo("pc");
     });
   }
 
@@ -1935,6 +1988,23 @@ if (searchInput) {
   });
 }
 
+// Typing feel: mechanical key click + a springy bounce of the field on every
+// keystroke. Uses the input event so phone keyboards (which often report
+// "Unidentified" keydowns) get it too. Two alternating classes restart the
+// CSS animation without forcing a layout.
+const TYPING_INPUT_TYPES = new Set(["text", "search", "email", "url", ""]);
+let typingFlip = false;
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return;
+  if (el instanceof HTMLInputElement && !TYPING_INPUT_TYPES.has(el.type)) return;
+  playSfx("key");
+  const box = el.closest(".search-box-wrapper") || el;
+  typingFlip = !typingFlip;
+  box.classList.toggle("key-bounce-a", typingFlip);
+  box.classList.toggle("key-bounce-b", !typingFlip);
+});
+
 if (searchClearBtn && searchInput) {
   searchClearBtn.addEventListener("click", () => {
     clearTimeout(searchDebounceTimer);
@@ -2033,12 +2103,17 @@ function closeGameFabPopover() {
   }
 }
 
-function closePokemonModal() {
+function closePokemonModal(resumeScreen = true) {
   closeGameFabPopover();
   stopPokedexAudio();
   if (modalContent) modalContent.scrollTop = 0;
   if (modalFloatingGame) modalFloatingGame.classList.add("hidden");
   if (modalOverlay) modalOverlay.classList.add("hidden");
+  currentModalGame = null; // next Pokémon opens on its debut game
+  // Back on the scan screen after a scan result: turn the camera back on
+  if (resumeScreen !== false && currentScreen === "scan" && scannerModal && !scannerModal.classList.contains("hidden")) {
+    startCameraStream(scannerVideo, scannerStatus);
+  }
 }
 
 if (modalFloatingGame) {
@@ -2051,6 +2126,7 @@ if (modalFloatingGame) {
       if (popover) {
         const willOpen = popover.classList.contains("collapsed");
         popover.classList.toggle("collapsed");
+        if (willOpen) popover.querySelector(".game-pill-btn.active")?.scrollIntoView({ block: "nearest" });
         fabBtn.classList.toggle("active", willOpen);
         fabBtn.setAttribute("aria-expanded", willOpen.toString());
       }
@@ -2061,13 +2137,23 @@ if (modalFloatingGame) {
     const gamePill = e.target.closest(".game-pill-btn");
     if (gamePill) {
       e.stopPropagation();
-      modalFloatingGame.querySelectorAll(".game-pill-btn").forEach((p) => p.classList.remove("active"));
+      modalFloatingGame.querySelectorAll(".game-pill-btn").forEach((p) => {
+        p.classList.remove("active");
+        p.setAttribute("aria-checked", "false");
+      });
       gamePill.classList.add("active");
+      gamePill.setAttribute("aria-checked", "true");
 
       currentModalGame = gamePill.dataset.game;
       const fabLabel = modalFloatingGame.querySelector("#game-fab-label");
       if (fabLabel) {
-        fabLabel.textContent = getShortGameLabel(currentModalGame);
+        fabLabel.textContent = getGameFabLabel(currentActivePokemon, currentModalGame);
+      }
+      const fab = modalFloatingGame.querySelector("#game-fab-btn");
+      if (fab) {
+        fab.setAttribute("style", gameColorStyle(findGameOption(currentActivePokemon, currentModalGame)));
+        fab.classList.remove("picked");
+        requestAnimationFrame(() => fab.classList.add("picked"));
       }
 
       closeGameFabPopover();
@@ -2248,68 +2334,169 @@ if (modalContent) {
   });
 }
 
-// --- Navigation Buttons ---
-if (navTeamBtn) {
-  navTeamBtn.addEventListener("click", () => {
-    updateTeamUI();
-    teamModal.classList.remove("hidden");
-  });
+// ==========================================
+// SCREENS + NAV WHEEL
+// Team / Favs / PC / Games / Scan are full screens docked in the app area
+// (between header and wheel). The Pokémon detail stays a modal on top.
+// ==========================================
+const appRoot = document.getElementById("app");
+let currentScreen = "dex";
+let dexScrollTop = 0;
+
+function screenElement(name) {
+  switch (name) {
+    case "team": return teamModal;
+    case "favs": return favoritesModal;
+    case "pc": return caughtModal;
+    case "games": return document.getElementById("quiz-hub");
+    case "whos": return gameModal;
+    case "scan": return scannerModal;
+    default: return null;
+  }
 }
 
-if (navFavoritesBtn) {
-  navFavoritesBtn.addEventListener("click", () => {
-    favoritesModal.classList.remove("hidden");
-    renderFavoritesModal();
-  });
+function leaveScreen(name) {
+  switch (name) {
+    case "team":
+      teamModal?.classList.add("hidden");
+      break;
+    case "favs":
+      favBook?.reset();
+      stopNarration();
+      favoritesModal?.classList.add("hidden");
+      break;
+    case "pc":
+      closePCDrawer();
+      pcGenMenu?.classList.add("collapsed");
+      pcFilterMenu?.classList.add("collapsed");
+      releaseConfirmDialog?.classList.add("hidden");
+      caughtModal?.classList.add("hidden");
+      break;
+    case "games":
+      closeQuizHub();
+      break;
+    case "whos":
+      closeGameModal();
+      break;
+    case "scan":
+      closeScanner();
+      break;
+  }
 }
 
-// Favorites List Click & Unfavorite Delegation
-if (favoritesGrid) {
-  favoritesGrid.addEventListener("click", (e) => {
-    const unfavBtn = e.target.closest(".fav-unfavorite-btn");
-    if (unfavBtn) {
-      e.stopPropagation();
-      const pokeId = Number(unfavBtn.dataset.id);
-      setPokemonFavorite(pokeId, false);
+function enterScreen(name) {
+  switch (name) {
+    case "team":
+      updateTeamUI();
+      teamModal?.classList.remove("hidden");
+      break;
+    case "favs":
+      favoritesModal?.classList.remove("hidden");
       renderFavoritesModal();
-      syncCardToggleState(pokeId);
-      syncCollectionBadges();
-      showTeamToast("Removed from Favorites");
-      return;
-    }
-
-    const favCard = e.target.closest(".fav-compact-card[data-id]");
-    if (favCard) {
-      const pokeId = Number(favCard.dataset.id);
-      if (favoritesModal) favoritesModal.classList.add("hidden");
-      openPokemonModal(pokeId);
-    }
-  });
-}
-
-if (navCaughtBtn) {
-  navCaughtBtn.addEventListener("click", () => {
-    caughtModal.classList.remove("hidden");
-    if (caughtBoxGrid) {
-      renderPCStorageBox();
-    } else {
-      renderCollectionModal("caught", caughtGrid, caughtCount).then(() => {
-        const count = Number(caughtCount?.textContent || 0);
-        updateCaughtProgress(count);
-      });
-    }
-  });
-}
-
-if (navScanBtn) {
-  navScanBtn.addEventListener("click", () => {
-    abortBackgroundOperations();
-    if (scannerModal) {
-      scannerModal.classList.remove("hidden");
+      break;
+    case "pc":
+      caughtModal?.classList.remove("hidden");
+      if (caughtBoxGrid) {
+        renderPCStorageBox();
+      } else {
+        renderCollectionModal("caught", caughtGrid, caughtCount).then(() => {
+          updateCaughtProgress(Number(caughtCount?.textContent || 0));
+        });
+      }
+      break;
+    case "games":
+      openQuizHub();
+      break;
+    case "whos":
+      openWhosThatGame();
+      break;
+    case "scan":
+      scannerModal?.classList.remove("hidden");
       startCameraStream(scannerVideo, scannerStatus);
-    }
+      break;
+  }
+}
+
+function navigateTo(name) {
+  if (!name) return;
+  if (modalOverlay && !modalOverlay.classList.contains("hidden")) closePokemonModal(false);
+  if (filterDrawer && !filterDrawer.classList.contains("collapsed")) {
+    filterDrawer.classList.add("collapsed");
+    filterExpandBtn?.classList.remove("active");
+  }
+  if (name === currentScreen) {
+    if (name === "dex" && gridContainer) gridContainer.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
+  const prev = currentScreen;
+  if (prev === "dex" && gridContainer) dexScrollTop = gridContainer.scrollTop;
+  leaveScreen(prev);
+  currentScreen = name;
+
+  // Every screen (the dex included) fades in the same quiet way
+  const el = screenElement(name) || appRoot;
+  if (el) {
+    el.classList.remove("screen-enter");
+    void el.offsetWidth;
+    el.classList.add("screen-enter");
+  }
+  // Leaving the dex: stop its batches/image work; the grid is skipped from
+  // rendering entirely (content-visibility) until we come back
+  if (name !== "dex") abortBackgroundOperations();
+  document.body.classList.toggle("screen-open", name !== "dex");
+  document.body.dataset.screen = name;
+  // The skipped grid can lose its scroll offset; put the user back where they were
+  if (name === "dex" && gridContainer) gridContainer.scrollTop = dexScrollTop;
+  enterScreen(name);
+  setActiveNav(name === "whos" ? "games" : name);
+}
+
+const navItems = [...document.querySelectorAll(".bottom-nav-item[data-screen]")];
+function setActiveNav(key) {
+  navItems.forEach((btn) => {
+    const on = btn.dataset.screen === key;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-current", on ? "page" : "false");
   });
 }
+// Each bar button opens its screen; tapping it again closes back to the dex
+navItems.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const key = btn.dataset.screen;
+    const showing = currentScreen === "whos" ? "games" : currentScreen;
+    navigateTo(showing === key ? "dex" : key);
+  });
+});
+
+document.addEventListener("animationend", (e) => {
+  if (e.target.classList?.contains("screen-enter")) e.target.classList.remove("screen-enter");
+});
+
+// Favorites scrapbook: tags, notes, compare, gallery, favorite of the day
+const favBook = favoritesGrid
+  ? initFavBook({
+      toolbar: document.getElementById("fav-toolbar"),
+      fotd: document.getElementById("fav-fotd"),
+      grid: favoritesGrid,
+      compareBar: document.getElementById("fav-compare-bar"),
+      editor: document.getElementById("fav-editor"),
+      compare: document.getElementById("fav-compare"),
+      openPokemon: (id) => openPokemonModal(id),
+      unfavorite: (id) => {
+        setPokemonFavorite(id, false);
+        renderFavoritesModal();
+        syncCardToggleState(id);
+        syncCollectionBadges();
+        showTeamToast("Removed from Favorites");
+      },
+      speak: (p, btn) => {
+        const text = `${p.name}. ${p.genus}. ${(p.types || []).join(" and ")} type. ${String(p.description || "").replace(/\s+/g, " ").trim()}`;
+        btn.classList.add("speaking");
+        speakLine(text, narratorVoice, { onEnd: () => btn.classList.remove("speaking") });
+      },
+      toast: (msg) => showTeamToast(msg),
+    })
+  : null;
 
 function openWhosThatGame() {
   abortBackgroundOperations();
@@ -2331,11 +2518,7 @@ if (gameModal) {
   }).observe(gameModal, { attributes: true, attributeFilter: ["class"] });
 }
 
-initQuizHub({ onWhosThat: openWhosThatGame });
-
-if (navGameBtn) {
-  navGameBtn.addEventListener("click", () => openQuizHub());
-}
+initQuizHub({ onWhosThat: () => navigateTo("whos"), onClose: () => navigateTo("dex") });
 
 // --- Team Modal Listeners ---
 if (teamGrid) {
@@ -2352,7 +2535,6 @@ if (teamGrid) {
     const teamCard = e.target.closest(".team-card[data-id]:not(.team-slot-empty)");
     if (teamCard) {
       const pokemonId = Number(teamCard.dataset.id);
-      if (teamModal) teamModal.classList.add("hidden");
       openPokemonModal(pokemonId);
     }
   });
@@ -2515,7 +2697,7 @@ if (captureScanBtn) {
     if (scannedPokemon) {
       setTimeout(() => {
         if (scannerModal && scannerModal.classList.contains("hidden")) return;
-        closeScanner();
+        stopScanner();
         openPokemonModal(scannedPokemon.id);
       }, 1000);
     }
@@ -2527,7 +2709,6 @@ if (imageUploadInput) {
     const file = e.target.files[0];
     if (!file) return;
 
-    scannerStatus.textContent = `Uploading ${file.name} to Lens scanner...`;
     const scannedPokemon = await scanUploadedFile(file, scannerStatus);
 
     e.target.value = ""; // Reset so identical file can be selected again
@@ -2535,7 +2716,7 @@ if (imageUploadInput) {
     if (scannedPokemon) {
       setTimeout(() => {
         if (scannerModal && scannerModal.classList.contains("hidden")) return;
-        closeScanner();
+        stopScanner();
         openPokemonModal(scannedPokemon.id);
       }, 1000);
     }
@@ -2554,36 +2735,12 @@ if (modalOverlay) {
   });
 }
 
-if (teamCloseBtn) teamCloseBtn.addEventListener("click", () => teamModal.classList.add("hidden"));
-if (teamModal) teamModal.addEventListener("click", (e) => { if (e.target === teamModal) teamModal.classList.add("hidden"); });
-
-if (gameCloseBtn) gameCloseBtn.addEventListener("click", closeGameModal);
-if (gameModal) gameModal.addEventListener("click", (e) => { if (e.target === gameModal) closeGameModal(); });
-
-if (favoritesCloseBtn) favoritesCloseBtn.addEventListener("click", () => favoritesModal.classList.add("hidden"));
-if (favoritesModal) {
-  favoritesModal.addEventListener("click", (e) => {
-    if (e.target === favoritesModal) favoritesModal.classList.add("hidden");
-  });
-}
-
-if (caughtCloseBtn) {
-  caughtCloseBtn.addEventListener("click", () => {
-    closePCDrawer();
-    caughtModal.classList.add("hidden");
-  });
-}
-if (caughtModal) {
-  caughtModal.addEventListener("click", (e) => {
-    if (e.target === caughtModal) {
-      closePCDrawer();
-      caughtModal.classList.add("hidden");
-    }
-  });
-}
-
-if (scannerCloseBtn) scannerCloseBtn.addEventListener("click", closeScanner);
-if (scannerModal) scannerModal.addEventListener("click", (e) => { if (e.target === scannerModal) closeScanner(); });
+// Screens: their close buttons step back (Who's That -> Games, others -> Dex)
+if (teamCloseBtn) teamCloseBtn.addEventListener("click", () => navigateTo("dex"));
+if (gameCloseBtn) gameCloseBtn.addEventListener("click", () => navigateTo("games"));
+if (favoritesCloseBtn) favoritesCloseBtn.addEventListener("click", () => navigateTo("dex"));
+if (caughtCloseBtn) caughtCloseBtn.addEventListener("click", () => navigateTo("dex"));
+if (scannerCloseBtn) scannerCloseBtn.addEventListener("click", () => navigateTo("dex"));
 
 let gridObserver = null;
 let gridSentinel = null;
@@ -2644,6 +2801,15 @@ function applyTheme(themeName) {
 }
 
 function dismissTopmostOverlay() {
+  if (currentScreen === "favs" && favBook?.dismiss()) return true;
+  if (teamPlanner?.isShareOpen()) {
+    teamPlanner.closeShare();
+    return true;
+  }
+  if (isScannerGuideOpen()) {
+    setScannerGuide(false);
+    return true;
+  }
   // APK Update / Exit confirmation modals
   const apkUpdateModal = document.getElementById("apk-update-modal");
   if (apkUpdateModal && !apkUpdateModal.classList.contains("hidden")) {
@@ -2696,40 +2862,19 @@ function dismissTopmostOverlay() {
     return true;
   }
 
-  // Scanner Modal
-  if (scannerModal && !scannerModal.classList.contains("hidden")) {
-    closeScanner();
-    return true;
-  }
-
-  // Caught / PC Box Modal
-  if (caughtModal && !caughtModal.classList.contains("hidden")) {
-    closePCDrawer();
-    caughtModal.classList.add("hidden");
-    return true;
-  }
-
-  // Favorites Modal
-  if (favoritesModal && !favoritesModal.classList.contains("hidden")) {
-    favoritesModal.classList.add("hidden");
-    return true;
-  }
-
-  // Team Modal
-  if (teamModal && !teamModal.classList.contains("hidden")) {
-    teamModal.classList.add("hidden");
-    return true;
-  }
-
-  // Minigame Modal
-  if (gameModal && !gameModal.classList.contains("hidden")) {
-    closeGameModal();
-    return true;
-  }
-
   // Settings Modal
   if (settingsModal && !settingsModal.classList.contains("hidden")) {
     settingsModal.classList.add("hidden");
+    return true;
+  }
+
+  // Screens step back: Who's That -> Games, any other screen -> Dex
+  if (currentScreen === "whos") {
+    navigateTo("games");
+    return true;
+  }
+  if (currentScreen !== "dex") {
+    navigateTo("dex");
     return true;
   }
 

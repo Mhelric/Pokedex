@@ -6,8 +6,12 @@ import { fetchPokemonSummary } from "./api.js";
 import { svgIcon } from "./icons.js";
 import { escapeHtml } from "./utils.js";
 
-function setScannerStatus(statusElement, iconName, message) {
+// The scanner HUD shows one short readout. data-state drives its colour:
+// idle, busy, ready, found, warn
+function setScannerStatus(statusElement, iconName, message, state) {
   if (!statusElement) return;
+  statusElement.dataset.state =
+    state || { search: "busy", pokeball: "found", warning: "warn", error: "warn", question: "warn" }[iconName] || "idle";
   if (!iconName) {
     statusElement.textContent = message;
     return;
@@ -56,7 +60,7 @@ export async function startCameraStream(videoElement, statusElement) {
   }
 
   try {
-    statusElement.textContent = "Requesting camera access...";
+    setScannerStatus(statusElement, null, "Starting camera", "busy");
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
       audio: false,
@@ -71,10 +75,10 @@ export async function startCameraStream(videoElement, statusElement) {
     mediaStream = stream;
     videoElement.srcObject = mediaStream;
     await videoElement.play();
-    statusElement.textContent = "Point camera at any Pokémon photo, card, or plushie and tap Scan!";
+    setScannerStatus(statusElement, null, "Ready", "ready");
   } catch (error) {
     console.error("Camera access error:", error);
-    setScannerStatus(statusElement, "warning", "Camera unavailable. Upload an image file below.");
+    setScannerStatus(statusElement, "warning", "No camera · upload a photo");
   }
 }
 
@@ -118,7 +122,7 @@ async function classifyWithGoogleLens(base64Image, statusElement) {
   const scanBtn = document.getElementById("capture-scan-btn");
   if (scanBtn) scanBtn.disabled = true;
 
-  setScannerStatus(statusElement, "search", "Reverse searching with Google Lens...");
+  setScannerStatus(statusElement, "search", "Analyzing…");
 
   try {
     const response = await fetch(SCAN_API_URL, {
@@ -138,18 +142,18 @@ async function classifyWithGoogleLens(base64Image, statusElement) {
     const pokemonName = data.pokemon;
 
     if (!pokemonName || pokemonName === "none") {
-      setScannerStatus(statusElement, "question", "No Pokémon detected. Center the target and try again!");
+      setScannerStatus(statusElement, "question", "No match · try again");
       return null;
     }
 
-    setScannerStatus(statusElement, "pokeball", `Identified: ${pokemonName.toUpperCase()}! Fetching Dex Entry...`);
+    setScannerStatus(statusElement, "pokeball", `${pokemonName.toUpperCase()}`);
     return await fetchPokemonSummary(pokemonName, signal);
   } catch (err) {
     if (signal.aborted || err.name === "AbortError") {
       return null;
     }
     console.error("Scanner Error:", err);
-    setScannerStatus(statusElement, "error", `Scan failed: ${err.message}`);
+    setScannerStatus(statusElement, "error", "Scan failed · try again");
     return null;
   } finally {
     if (scanBtn) scanBtn.disabled = false;
@@ -161,7 +165,7 @@ async function classifyWithGoogleLens(base64Image, statusElement) {
 
 export async function captureAndScanFrame(videoElement, canvasElement, statusElement) {
   if (!videoElement || !videoElement.videoWidth) {
-    setScannerStatus(statusElement, "warning", "Camera feed not ready.");
+    setScannerStatus(statusElement, "warning", "Camera not ready");
     return null;
   }
 
@@ -197,13 +201,13 @@ export async function scanUploadedFile(fileObject, statusElement) {
         resolve(scannedPokemon);
       };
       img.onerror = () => {
-        setScannerStatus(statusElement, "warning", "Failed to process image file.");
+        setScannerStatus(statusElement, "warning", "Can't read that image");
         resolve(null);
       };
       img.src = reader.result;
     };
     reader.onerror = () => {
-      setScannerStatus(statusElement, "warning", "Failed to read uploaded file.");
+      setScannerStatus(statusElement, "warning", "Can't read that image");
       resolve(null);
     };
     reader.readAsDataURL(fileObject);

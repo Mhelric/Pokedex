@@ -1,9 +1,12 @@
-// Builds the exact narrator line for every Pokémon (default game: Scarlet/Violet,
-// same fallback rules as getPokemonFlavorText) and writes narration/texts.json
-// as { hash: text }. scripts/narration_tts.py then turns each into audio.
+// Builds the exact narrator line for every Pokémon and writes narration/texts.json
+// as { hash: text }: the default entry (the game it debuted in, same rules as the
+// app's game filter) plus the Scarlet/Violet entry older clips were made from.
+// scripts/narration_tts.py then turns each into audio. index.json lists only
+// lines that already have a clip in every voice folder.
 // Species data is fetched once from PokeAPI and cached outside the repo.
 import fs from "node:fs";
 import path from "node:path";
+import { buildGameOptions, pickDefaultOption } from "../js/game-versions.js";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 const CACHE = process.env.NARRATION_CACHE || path.join(process.env.USERPROFILE || process.env.HOME, "kokoro-tts", "species-cache");
@@ -49,12 +52,16 @@ await Promise.all(Array.from({ length: 6 }, async () => {
 }));
 
 const texts = {};
-for (const p of summaries) {
-  const flavor = speciesMap.get(p.speciesId || p.id)?.flavor || [];
-  const desc = flavor.length ? (flavor.find((e) => SV.includes(e.version)) || flavor[flavor.length - 1]).text : p.description || "No Pokédex description available.";
-  const d = desc.replace(/["\n\r\f]/g, " ").replace(/\s+/g, " ").trim();
+function addLine(p, desc) {
+  const d = (desc || p.description || "No Pokédex description available.").replace(/["\n\r\f]/g, " ").replace(/\s+/g, " ").trim();
   const text = `${p.name}. ${p.genus}. ${p.types.join(" and ")} type. ${d}`;
   texts[narrationHash(text)] = text;
+}
+for (const p of summaries) {
+  const flavor = speciesMap.get(p.speciesId || p.id)?.flavor || [];
+  const entries = flavor.map((e) => ({ version: e.version, flavorText: e.text }));
+  addLine(p, pickDefaultOption(buildGameOptions(entries, p.generation))?.flavorText); // default: debut game
+  if (flavor.length) addLine(p, (flavor.find((e) => SV.includes(e.version)) || flavor[flavor.length - 1]).text);
 }
 // Settings preview lines
 for (const name of ["Heart", "Puck"]) {
@@ -63,5 +70,6 @@ for (const name of ["Heart", "Puck"]) {
 }
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify(texts, null, 0));
-fs.writeFileSync(path.join(path.dirname(OUT), "index.json"), JSON.stringify(Object.keys(texts)));
-console.log(`${Object.keys(texts).length} lines -> ${path.relative(ROOT, OUT)}`);
+const voiced = Object.keys(texts).filter((h) => ["female", "male"].every((v) => fs.existsSync(path.join(path.dirname(OUT), v, `${h}.webm`))));
+fs.writeFileSync(path.join(path.dirname(OUT), "index.json"), JSON.stringify(voiced));
+console.log(`${Object.keys(texts).length} lines (${voiced.length} with clips) -> ${path.relative(ROOT, OUT)}`);

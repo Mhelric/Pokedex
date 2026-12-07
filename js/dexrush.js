@@ -5,6 +5,7 @@
 
 import { escapeHtml } from "./utils.js";
 import { playGenPlaylist, stopMusic, musicToggleHtml, playSfx } from "./chiptune.js";
+import { mountBattle, stopBattle } from "./battle-sim.js";
 
 const GENS = [
   { gen: 1, region: "Kanto", start: 1, end: 151 },
@@ -129,6 +130,7 @@ document.addEventListener("visibilitychange", () => {
 
 let root = null;
 let onPickWhosThat = null;
+let onRequestClose = null;
 
 function bestKey() {
   return `dexrush_best_${[...state.gens].sort((a, b) => a - b).join("-")}_${state.timerMin}`;
@@ -139,22 +141,12 @@ function ensureRoot() {
   if (root) return root;
   root = document.createElement("div");
   root.id = "quiz-hub";
-  root.className = "modal-overlay hidden quiz-hub-overlay";
-  root.setAttribute("role", "dialog");
-  root.setAttribute("aria-modal", "true");
-  root.setAttribute("aria-label", "Quiz");
+  root.className = "modal-overlay app-screen hidden quiz-hub-overlay";
+  root.setAttribute("role", "region");
+  root.setAttribute("aria-label", "Games");
   root.innerHTML = `<div class="modal-card quiz-hub-card">${musicToggleHtml("quiz-music-toggle")}${closeBtnHtml()}<div class="quiz-hub-body"></div></div>`;
-  document.body.appendChild(root);
-
-  root.addEventListener("click", (e) => {
-    if (e.target === root) closeQuizHub();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !root.classList.contains("hidden")) {
-      e.stopPropagation();
-      closeQuizHub();
-    }
-  }, true);
+  // A full screen inside the app area (between header and nav wheel)
+  (document.getElementById("app") || document.body).appendChild(root);
   return root;
 }
 
@@ -173,9 +165,10 @@ function sprite(id, cls = "") {
 // ---------- screens ----------
 function renderChooser() {
   pauseRun();
+  stopBattle();
   body().innerHTML = `
     <header class="qh-head">
-      <span class="qh-kicker">Quiz</span>
+      <span class="qh-kicker">Games</span>
       <h2 class="qh-title">Pick a game</h2>
     </header>
     ${resumeBannerHtml()}
@@ -195,6 +188,14 @@ function renderChooser() {
         <span class="qh-choice-text">
           <strong>Dex Rush</strong>
           <small>Type every Pokémon you can name. Fill the Pokédex before time runs out.</small>
+        </span>
+        <span class="qh-choice-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+      </button>
+      <button type="button" class="qh-choice qh-choice-battle" data-action="battle">
+        <span class="qh-choice-art qh-art-battle">${sprite(6)}<span class="qh-vs">VS</span>${sprite(9)}</span>
+        <span class="qh-choice-text">
+          <strong>Battle Sim</strong>
+          <small>Pick a Pokémon and battle a random opponent, one on one.</small>
         </span>
         <span class="qh-choice-go" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
       </button>
@@ -563,17 +564,20 @@ function onHubClick(e) {
   const action = actionEl.dataset.action;
   switch (action) {
     case "close":
-      closeQuizHub();
+      if (onRequestClose) onRequestClose();
+      else closeQuizHub();
       break;
     case "chooser":
       renderChooser();
       break;
     case "whos-that":
-      closeQuizHub();
       onPickWhosThat?.();
       break;
     case "rush-setup":
       renderSetup();
+      break;
+    case "battle":
+      mountBattle(body());
       break;
     case "all-gens":
       state.gens = new Set(GENS.map((g) => g.gen));
@@ -607,8 +611,9 @@ function onHubClick(e) {
   }
 }
 
-export function initQuizHub({ onWhosThat }) {
+export function initQuizHub({ onWhosThat, onClose }) {
   onPickWhosThat = onWhosThat;
+  onRequestClose = onClose || null;
   ensureRoot().addEventListener("click", onHubClick);
   ensureRoot().addEventListener("change", (e) => {
     if (e.target.matches('[data-action="shadows"]')) state.shadows = e.target.checked;
@@ -625,6 +630,7 @@ export function openQuizHub() {
 export function closeQuizHub() {
   if (!root) return;
   pauseRun();
+  stopBattle();
   clearTimeout(state.pendingMatch?.timer);
   root.classList.add("hidden");
   document.body.classList.remove("quiz-hub-open");

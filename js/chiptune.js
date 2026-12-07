@@ -410,7 +410,33 @@ function sfxTone(f, start, dur, { type = "square", vol = 0.12, duty = 0.5, slide
   osc.stop(t + dur + 0.02);
 }
 
+// Filtered slice of the drum kit's white-noise buffer, for key clicks
+function sfxNoise(start, dur, { vol = 0.1, freq = 3000, q = 0.9, type = "bandpass" } = {}) {
+  if (!noiseBuffer) return;
+  const t = ctx.currentTime + start;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.playbackRate.value = 0.9 + Math.random() * 0.2;
+  const filter = ctx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(filter).connect(gain).connect(sfxGain);
+  src.start(t, Math.random() * 0.4);
+  src.stop(t + dur + 0.01);
+}
+
 const SFX = {
+  // Mechanical keyboard: sharp switch click, then the low "thock" of the keycap
+  key() {
+    const pitch = 0.92 + Math.random() * 0.16;
+    sfxNoise(0, 0.018, { vol: 0.16, freq: 4200 * pitch, q: 1.4 });
+    sfxNoise(0.008, 0.045, { vol: 0.12, freq: 420 * pitch, q: 1.1, type: "lowpass" });
+    sfxTone(150 * pitch, 0.006, 0.04, { type: "sine", vol: 0.08 });
+  },
   // Quick rising two-note chirp
   correct() {
     sfxTone(freq("E6"), 0, 0.07, { duty: 0.25 });
@@ -451,6 +477,77 @@ const SFX = {
   end() {
     ["G5", "E5", "C5", "G4"].forEach((n, i) => sfxTone(freq(n), i * 0.12, 0.16, { duty: 0.5, vol: 0.09 }));
   },
+  // ---- Battle sim ----
+  // Poké Ball thrown (rising whistle) and popping open
+  ballThrow() {
+    sfxTone(600, 0, 0.32, { type: "triangle", vol: 0.12, slideTo: 1500 });
+  },
+  ballPop() {
+    sfxNoise(0, 0.12, { vol: 0.22, freq: 2400, q: 0.7 });
+    sfxTone(freq("C6"), 0.02, 0.08, { duty: 0.25, vol: 0.08 });
+    sfxTone(freq("G6"), 0.08, 0.14, { duty: 0.25, vol: 0.08 });
+  },
+  // Damage thuds: normal, super effective (double hit), not very effective
+  hit() {
+    sfxNoise(0, 0.14, { vol: 0.3, freq: 900, q: 0.6, type: "lowpass" });
+    sfxTone(180, 0, 0.12, { type: "square", vol: 0.08, slideTo: 70 });
+  },
+  hitSuper() {
+    sfxNoise(0, 0.12, { vol: 0.34, freq: 1200, q: 0.6, type: "lowpass" });
+    sfxTone(220, 0, 0.1, { type: "square", vol: 0.1, slideTo: 80 });
+    sfxNoise(0.13, 0.18, { vol: 0.34, freq: 800, q: 0.6, type: "lowpass" });
+    sfxTone(160, 0.13, 0.16, { type: "square", vol: 0.1, slideTo: 50 });
+  },
+  hitWeak() {
+    sfxNoise(0, 0.08, { vol: 0.16, freq: 1800, q: 0.9 });
+  },
+  // Falling slide when a Pokémon faints
+  faint() {
+    sfxTone(freq("E5"), 0, 0.7, { duty: 0.25, vol: 0.09, slideTo: freq("C3") });
+  },
+  // Low-HP warning beeps
+  lowHp() {
+    [0, 0.22, 0.44].forEach((s) => sfxTone(freq("B5"), s, 0.12, { duty: 0.5, vol: 0.06 }));
+  },
+  // Move sounds by element
+  fxFire() {
+    for (let i = 0; i < 5; i++) sfxNoise(i * 0.07, 0.12, { vol: 0.16, freq: 600 + Math.random() * 900, q: 0.8 });
+  },
+  fxWater() {
+    [0, 0.08, 0.16, 0.24].forEach((s, i) => sfxTone(500 + i * 140, s, 0.07, { type: "sine", vol: 0.12, slideTo: 1100 + i * 160 }));
+  },
+  fxZap() {
+    for (let i = 0; i < 4; i++) sfxTone(1800 - i * 200, i * 0.06, 0.06, { duty: 0.125, vol: 0.07, slideTo: 300 });
+    sfxNoise(0, 0.3, { vol: 0.12, freq: 5000, q: 0.5, type: "highpass" });
+  },
+  fxIce() {
+    ["E7", "B6", "G7", "D7"].forEach((n, i) => sfxTone(freq(n), i * 0.05, 0.16, { type: "triangle", vol: 0.07 }));
+  },
+  fxWind() {
+    sfxNoise(0, 0.42, { vol: 0.2, freq: 1400, q: 2.2 });
+  },
+  fxRumble() {
+    sfxNoise(0, 0.6, { vol: 0.34, freq: 260, q: 0.7, type: "lowpass" });
+    sfxTone(70, 0, 0.5, { type: "triangle", vol: 0.25, slideTo: 40 });
+  },
+  fxPsy() {
+    sfxTone(300, 0, 0.5, { type: "sine", vol: 0.12, slideTo: 1200 });
+    sfxTone(310, 0, 0.5, { type: "sine", vol: 0.1, slideTo: 900 });
+  },
+  fxDark() {
+    sfxTone(220, 0, 0.4, { type: "sawtooth", vol: 0.06, slideTo: 90 });
+  },
+  fxSparkle() {
+    ["C7", "E7", "G7", "C8"].forEach((n, i) => sfxTone(freq(n), i * 0.06, 0.1, { duty: 0.25, vol: 0.05 }));
+  },
+  fxSlash() {
+    sfxNoise(0, 0.1, { vol: 0.24, freq: 3500, q: 1.2 });
+    sfxNoise(0.09, 0.1, { vol: 0.2, freq: 2800, q: 1.2 });
+  },
+  fxBeam() {
+    sfxTone(900, 0, 0.4, { duty: 0.25, vol: 0.06, slideTo: 1400 });
+    sfxTone(450, 0, 0.4, { type: "triangle", vol: 0.1 });
+  },
 };
 
 // Put the audio engine to sleep once nothing has played for a while, so an
@@ -479,6 +576,11 @@ function scheduleAudioWarmUp() {
 if (document.readyState === "complete") scheduleAudioWarmUp();
 else window.addEventListener("load", scheduleAudioWarmUp, { once: true });
 
+// 0..1 loudness for one-off clips (battle cries) that use plain <audio>
+export function sfxLevel() {
+  return sfxSilent() ? 0 : sfxVol;
+}
+
 export function playSfx(name) {
   if (sfxSilent() || !SFX[name] || !ensureSfx()) return;
   SFX[name]();
@@ -489,7 +591,7 @@ export function playSfx(name) {
 const CLICKABLE = 'button, [role="button"], a[href], .pokemon-card, .qh-chip, .evo-node, summary';
 document.addEventListener("click", (e) => {
   const el = e.target.closest?.(CLICKABLE);
-  if (!el || el.disabled || el.matches("[data-music-toggle]")) return;
+  if (!el || el.disabled || el.matches("[data-music-toggle]") || el.closest("[data-no-click-sfx]")) return;
   playSfx("click");
 }, true);
 
