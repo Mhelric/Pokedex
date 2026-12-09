@@ -454,7 +454,7 @@ async function playClip(text, presetKey, { onStart, onEnd } = {}) {
   const index = await loadNarrationIndex();
   if (token !== clipToken) return true; // superseded
   if (!index.has(hash)) return false;
-  const audio = new Audio(`${NARRATION_BASE}/${NARRATION_FOLDERS[presetKey] || "female"}/${hash}.webm`);
+  const audio = new Audio(`${NARRATION_BASE}/${NARRATION_FOLDERS[presetKey] || "female"}/${hash}.webm?v=2`); // ?v bumps when clips are re-recorded
   clipAudio = audio;
   const finish = () => {
     if (clipAudio !== audio) return;

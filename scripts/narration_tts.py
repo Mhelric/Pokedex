@@ -23,10 +23,32 @@ texts = json.loads((ROOT / "narration" / "texts.json").read_text(encoding="utf8"
 # clip hash stay the same; only what the voice reads changes.
 import re
 PRON = json.loads((ROOT / "scripts" / "narration-pronunciations.json").read_text(encoding="utf8"))
-PRON_RE = re.compile(r"(?<![\w’'-])(" + "|".join(re.escape(k) for k in sorted(PRON, key=len, reverse=True)) + r")(?![\w’'-])")
+PRON_RE = re.compile(r"(?<![\w’'-])(" + "|".join(re.escape(k) for k in sorted(PRON, key=len, reverse=True))
+                     + r")([’']s(?!\w))?(?!\w|-[A-Z0-9]|[’'](?!s))")
+
+# Older games print names in capitals ("ABSOL"), which Kokoro spells out letter
+# by letter. Real initialisms stay as they are. Also drops soft-hyphen line breaks.
+CAPS_RE = re.compile(r"(?<![^\W\d_])[A-Z][A-Zé]+(?![a-z])")
+INITIALISMS = {"DNA", "UFO", "UB", "KO", "TM", "HM", "TV", "PC"}
+TYPOS = {"Mawhile": "Mawile"}
+
+def decap(m):
+    w = m.group(0)
+    if w in INITIALISMS:
+        return w
+    w = w.capitalize()
+    return TYPOS.get(w, w)
+
+def phonemes(m):
+    word, owns = m.group(1), m.group(2) or ""
+    ph = PRON[word]
+    if owns:  # possessive: say the name and its "s" as one word
+        ph += "ᵻz" if ph[-1] in "szʃʒʧʤ" else "s" if ph[-1] in "ptkfθ" else "z"
+    return f"[{word}{owns}](/{ph}/)"
 
 def spoken(text):
-    return PRON_RE.sub(lambda m: f"[{m.group(1)}](/{PRON[m.group(1)]}/)", text)
+    text = CAPS_RE.sub(decap, re.sub("\u00ad\\s*", "", text))
+    return PRON_RE.sub(phonemes, text)
 pipe = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")
 
 ONLY = os.environ.get("NARRATION_VOICE")  # run one voice per process to use more cores
