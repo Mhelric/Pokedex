@@ -15,6 +15,28 @@ function freq(note) {
 }
 const seq = (str) => str.trim().split(/\s+/);
 
+// Builders for the region/battle themes: one root per bar becomes an
+// octave-bouncing bass, one note per half bar a held pulse harmony.
+const octBass = (roots) =>
+  seq(roots).flatMap((r) => {
+    const up = r.slice(0, -1) + (Number(r.slice(-1)) + 1);
+    return [r, "-", up, "-", r, "-", up, "-", r, "-", up, "-", r, "-", up, "-"];
+  });
+const gallopBass = (roots) =>
+  seq(roots).flatMap((r) => [r, r, "-", r, r, "-", r, r, "-", r, r, "-", r, "-", r, "-"]);
+const pads = (notes) => seq(notes).flatMap((n) => [n, "-", "-", "-", "-", "-", "-", "-"]);
+const DRUMS = {
+  march: seq("K - H - S - H - K - H K S - H -"),
+  shuffle: seq("K - - H S - H - K - K H S - H -"),
+  rock: seq("K - H K S - H K K - H K S - S H"),
+  island: seq("K - - H - - S - K - - H S - H -"),
+  half: seq("K - - - - - H - S - - - - - H -"),
+  drive: seq("K H H K S H H H K H K H S H S S"),
+};
+const theme = (bpm, lead, harmony, bass, drums, extra = {}) => ({
+  bpm, lead: seq(lead), harmony: pads(harmony), bass, drums: DRUMS[drums], ...extra,
+});
+
 // Each track: 16th-note steps. All melodies are original compositions.
 const TRACKS = {
   // Dex Rush: bright, driving "route" feel in C major
@@ -45,6 +67,85 @@ const TRACKS = {
       K - H - S - H -  K K S - S S S S
     `),
   },
+  // ---- Region themes (Dex Rush, Battle Sim, Catching Sim), all original ----
+  gen1: theme(140, `
+    G4 . B4 . D5 . G5 .  F#5 . E5 . D5 . B4 .
+    C5 . E5 . G5 . E5 .  D5 . . . - - - -
+    G4 . B4 . D5 . B5 .  A5 . G5 . F#5 . A5 .
+    G5 . D5 . B4 . A4 .  G4 . . . - - - -`,
+    "B4 D5 C5 B4 B4 D5 C5 B4", octBass("G2 C3 G2 D3"), "march"),
+  gen2: theme(132, `
+    D5 . E5 . F#5 . A5 .  B5 . A5 . F#5 . E5 .
+    D5 . . . B4 . A4 .  B4 . D5 . E5 . . .
+    F#5 . A5 . B5 . D6 .  B5 . A5 . F#5 . A5 .
+    E5 . D5 . B4 . E5 .  D5 . . . - - - -`,
+    "F#4 A4 G4 B4 A4 D5 G4 F#4", octBass("D3 G2 B2 A2"), "shuffle"),
+  gen3: theme(150, `
+    A4 . C#5 E5 . . A5 .  G#5 . E5 . F#5 . . .
+    E5 . C#5 . D5 . F#5 .  E5 . . . - - C#5 D5
+    E5 . A5 . B5 . C#6 .  B5 . A5 . F#5 . E5 .
+    D5 . F#5 . E5 . B4 .  A4 . . . - - - -`,
+    "C#5 E5 D5 F#4 C#5 E5 B4 C#5", octBass("A2 D3 A2 E2"), "island"),
+  gen4: theme(116, `
+    D5 . . . F5 . A5 .  G5 . F5 . E5 . . .
+    F5 . E5 . D5 . C5 .  A4 . . . - - - -
+    D5 . F5 . A5 . C6 .  A#5 . A5 . G5 . A5 .
+    F5 . E5 . C#5 . E5 .  D5 . . . - - - -`,
+    "F4 A4 A#4 D5 F4 A4 E4 F4", octBass("D3 A#2 F2 A2"), "half"),
+  gen5: theme(156, `
+    E5 . G5 . B5 . E5 .  D5 . E5 . G5 . A5 .
+    B5 . . . A5 . G5 .  F#5 . . . D5 . . .
+    E5 . G5 . B5 . E6 .  D6 . B5 . A5 . G5 .
+    F#5 . G5 . A5 . F#5 .  E5 . . . - - - -`,
+    "G4 B4 C5 E5 D5 F#5 B4 G4", octBass("E2 C3 D3 B2"), "drive"),
+  gen6: theme(128, `
+    F5 . A5 . C6 . A5 .  A#5 . . . G5 . . .
+    A5 . G5 . F5 . E5 .  F5 . . . - - - -
+    C5 . F5 . A5 . C6 .  D6 . C6 . A#5 . A5 .
+    G5 . A#5 . A5 . E5 .  F5 . . . - - - -`,
+    "A4 C5 A#4 D5 A4 C5 E4 F4", octBass("F2 A#2 F2 C3"), "march"),
+  gen7: theme(112, `
+    E5 . - G5 . - A5 .  G5 . E5 . D5 . C5 .
+    D5 . - E5 . - G5 .  E5 . . . - - - -
+    C6 . - A5 . - G5 .  E5 . G5 . A5 . G5 .
+    E5 . D5 . C5 . D5 .  C5 . . . - - - -`,
+    "E4 G4 F4 A4 E4 G4 G4 E4", octBass("C3 F2 A2 G2"), "island"),
+  gen8: theme(160, `
+    G5 . . G5 A#5 . G5 .  F5 . D5 . F5 . G5 .
+    A#5 . C6 . A#5 . A5 .  G5 . . . - - - -
+    D6 . . D6 C6 . A#5 .  A5 . F5 . A5 . A#5 .
+    C6 . A#5 . A5 . F#5 .  G5 . . . - - - -`,
+    "D5 A#4 D#5 C5 D5 A#4 C5 D5", gallopBass("G2 D#3 F2 D3"), "rock"),
+  gen9: theme(136, `
+    A4 . C#5 . E5 . A5 .  G5 . E5 . F#5 . . .
+    E5 . D5 . C#5 . B4 .  C#5 . . . - - - -
+    A5 . . . G5 . E5 .  D5 . E5 . F#5 . G5 .
+    A5 . E5 . C#5 . B4 .  A4 . . . - - - -`,
+    "C#5 E5 B4 G4 E4 G4 E4 C#5", octBass("A2 E2 G2 E2"), "shuffle"),
+
+  // ---- Battle Sim: Gym Leaders / Elite Four, and Champions ----
+  gym: theme(168, `
+    E5 F#5 G5 . E5 F#5 G5 .  B5 . A5 . G5 . F#5 .
+    E5 F#5 G5 . E5 F#5 G5 .  C6 . B5 . A5 . . .
+    A5 B5 C6 . A5 B5 C6 .  E6 . D6 . C6 . B5 .
+    A5 . G5 . F#5 . D#5 .  E5 . . . - - - -`,
+    "B4 G4 C5 A4 E5 C5 F#4 G4", gallopBass("E2 E2 A2 B2"), "rock"),
+  champion: theme(176, `
+    D5 . A5 . D6 . C6 .  A#5 . A5 . G5 . A5 .
+    F5 . G5 . A5 . A#5 .  C6 . . . A5 . . .
+    D6 . C6 . A#5 . A5 .  G5 . A#5 . D6 . F6 .
+    E6 . D6 . C#6 . A5 .  D6 . . . - - - -`,
+    "F4 A4 G4 C5 A#4 G4 E4 F4", gallopBass("D2 A#2 G2 A2"), "drive"),
+
+  // ---- One-shot jingles (play once, then stop) ----
+  victory: theme(150, `
+    C5 E5 G5 C6 . . G5 .  A5 . . . B5 . . .
+    C6 . . . . . . .  - - - - - - - -`,
+    "E5 F5 G5 -", octBass("C3 G2"), "march", { once: true }),
+  defeat: theme(96, `
+    E5 . . . D#5 . . .  D5 . . . C#5 . . .
+    C5 . . . . . . .  - - - - - - - -`,
+    "C5 B4 A4 -", seq("A2 - - - G#2 - - - G2 - - - F#2 - - - F2 - - - - - - - - - - - - - - -"), "half", { once: true }),
   // Who's That: playful, mysterious minor groove in A minor
   whos: {
     bpm: 126,
@@ -186,10 +287,26 @@ function scheduler() {
   if (!current) return;
   const track = TRACKS[current.name];
   const stepDur = 60 / track.bpm / 4;
-  while (current.nextTime < ctx.currentTime + 0.12) {
-    scheduleStep(track, current.step, current.nextTime);
+  while (current && current.nextTime < ctx.currentTime + 0.12) {
+    const t = TRACKS[current.name];
+    const len = t.lead.length;
+    if (current.step > 0 && current.step % len === 0) {
+      if (t.once) {
+        stopMusic();
+        return;
+      }
+      // Region playlist: after two passes, move to the next picked gen on
+      // the same beat grid, so the change is gapless
+      if (current.playlist && current.playlist.length > 1 && current.step / len >= 2) {
+        current.pi = (current.pi + 1) % current.playlist.length;
+        current.name = current.playlist[current.pi];
+        current.step = 0;
+        continue;
+      }
+    }
+    scheduleStep(t, current.step, current.nextTime);
     current.step++;
-    current.nextTime += stepDur;
+    current.nextTime += 60 / t.bpm / 4;
   }
 }
 
@@ -685,107 +802,24 @@ function startBgMusic() {
   });
 }
 
-// Start the song when the site opens (or on the first tap if autoplay is blocked)
-if (document.readyState === "complete") startBgMusic();
-else window.addEventListener("load", startBgMusic, { once: true });
+// The main background song was removed: music now comes from the games and
+// the upcoming PokéRadio. bgAudio stays null, so the bg helpers are no-ops.
 
-// One Opus track per generation (audio/gen/gen-N.webm), loudness-matched.
-// Plays the picked gens in order and loops; a single gen just repeats.
-// Gapless: each file's leading/trailing silence is skipped, and the next
-// track (or the same one again) is started a moment before the current one
-// ends and crossfaded in, so there is never a silent gap at the loop point.
-const GEN_VOLUME = 0.5;
-const GEN_XFADE = 0.6; // seconds
-// [music starts, music ends] in seconds, measured with ffmpeg silencedetect
-const GEN_WINDOW = {
-  1: [0, 85.65], 2: [0.13, 131.66], 3: [0.49, 86.67], 4: [0.4, 75.38], 5: [0.68, 179.4],
-  6: [0.15, 85.27], 7: [0.17, 300.0], 8: [0.32, 299.9], 9: [0.16, 299.98],
-};
-let playlist = null; // { gens, index, audio, fading: Set<Audio> }
-
-const genLevel = () => (musicOff ? 0 : GEN_VOLUME * musicVol);
-
-function releaseAudio(audio) {
-  audio.pause();
-  audio.removeAttribute("src");
-  audio.load();
-}
-
-function fadeAudio(audio, from, to, seconds, done) {
-  const steps = Math.max(1, Math.round((seconds * 1000) / 40));
-  let step = 0;
-  audio.volume = from;
-  const t = setInterval(() => {
-    step++;
-    audio.volume = Math.max(0, Math.min(1, from + (to - from) * (step / steps)));
-    if (step >= steps) {
-      clearInterval(t);
-      done?.();
-    }
-  }, 40);
-  return t;
-}
-
-function startGenTrack(fadeIn) {
-  const pl = playlist;
-  const gen = pl.gens[pl.index];
-  const [start, end] = GEN_WINDOW[gen] || [0, Infinity];
-  const audio = new Audio(`./audio/gen/gen-${gen}.webm`);
-  audio.preload = "auto";
-  audio.muted = muted;
-  audio.volume = fadeIn ? 0 : genLevel();
-  let handedOff = false;
-  audio.addEventListener("loadedmetadata", () => {
-    if (audio.currentTime < start) audio.currentTime = start;
-  }, { once: true });
-  const handOff = () => {
-    if (handedOff || playlist !== pl || pl.audio !== audio) return;
-    handedOff = true;
-    pl.index = (pl.index + 1) % pl.gens.length;
-    pl.fading.add(audio);
-    fadeAudio(audio, audio.volume, 0, GEN_XFADE, () => {
-      pl.fading.delete(audio);
-      releaseAudio(audio);
-    });
-    startGenTrack(true);
-  };
-  audio.addEventListener("timeupdate", () => {
-    const stop = Math.min(end, audio.duration || Infinity);
-    if (audio.currentTime >= stop - GEN_XFADE - 0.25) handOff();
-  });
-  // Safety net if timeupdate was throttled (e.g. background tab)
-  audio.addEventListener("ended", handOff);
-  pl.audio = audio;
-  audio.play().catch(() => {});
-  if (fadeIn) fadeAudio(audio, 0, genLevel(), GEN_XFADE);
-}
-
-function updateGenVolume() {
-  if (!playlist) return;
-  playlist.audio.muted = muted;
-  playlist.fading.forEach((a) => (a.muted = muted));
-  playlist.audio.volume = genLevel();
-}
+// Region themes: each picked gen is an original chiptune loop, synthesized
+// live (no audio files). Several gens play in turn, two passes each.
+let playlist = null; // kept for the visibility/volume hooks; always null now
+function updateGenVolume() {}
 
 export function playGenPlaylist(gens) {
   const list = [...gens].map(Number).filter((g) => g >= 1 && g <= 9).sort((a, b) => a - b);
   if (!list.length) return;
-  if (playlist && playlist.gens.join() === list.join()) {
-    playlist.audio.play().catch(() => {});
-    return;
+  const names = list.map((g) => `gen${g}`);
+  if (current?.playlist && current.playlist.join() === names.join()) return;
+  playMusic(names[0]);
+  if (current) {
+    current.playlist = names;
+    current.pi = 0;
   }
-  stopMusic(true);
-  duckBg(true);
-  playlist = { gens: list, index: 0, audio: null, fading: new Set() };
-  startGenTrack(false);
 }
 
-function stopPlaylist(immediate = false) {
-  if (!playlist) return;
-  const { audio, fading } = playlist;
-  playlist = null;
-  duckBg(false);
-  fading.forEach(releaseAudio);
-  if (immediate) return releaseAudio(audio);
-  fadeAudio(audio, audio.volume, 0, 0.36, () => releaseAudio(audio));
-}
+function stopPlaylist() {}

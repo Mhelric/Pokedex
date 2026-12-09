@@ -14,7 +14,7 @@ import { getTeamIds } from "./team.js";
 import { SUGGESTION_POOL } from "./team-plan.js";
 import { escapeHtml } from "./utils.js";
 import { typeIcon } from "./icons.js";
-import { playSfx, playGenPlaylist, stopMusic, sfxLevel } from "./chiptune.js";
+import { playSfx, playGenPlaylist, playMusic, stopMusic, sfxLevel } from "./chiptune.js";
 import { getBuild, loadMoveTable, moveFromTable, itemById, DEFAULT_LEVEL } from "./team-builds.js";
 
 const SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
@@ -673,7 +673,12 @@ async function startBattle(setup) {
   };
   renderField();
   const gen = trainerMode ? setup.game.gen : foes[0].p.generation;
-  if (gen) playGenPlaylist(new Set([gen]));
+  // Gym Leaders / Elite Four get the gym theme, Champions their own;
+  // everything else plays the region theme of the game or wild Pokémon
+  const kind = battle.trainer?.kind || setup.trainer?.kind;
+  if (kind === "champion") playMusic("champion");
+  else if (kind === "gym" || kind === "e4") playMusic("gym");
+  else if (gen) playGenPlaylist(new Set([gen]));
   await intro(my);
   if (my !== token) return;
   busy = false;
@@ -1330,7 +1335,7 @@ async function handleFaint(side, my) {
 async function endBattle(won, my) {
   if (my !== token || !battle) return;
   battle.over = true;
-  playSfx(won ? "fanfare" : "end");
+  playMusic(won ? "victory" : "defeat");
   const panel = root.querySelector(".bs-panel");
   const t = battle.trainer;
   let title;

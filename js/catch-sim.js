@@ -16,7 +16,7 @@ import { getTeamIds } from "./team.js";
 import { getCaughtCount, isPokemonCaught, setPokemonCaught } from "./storage.js";
 import { escapeHtml } from "./utils.js";
 import { typeIcon } from "./icons.js";
-import { playSfx } from "./chiptune.js";
+import { playSfx, playMusic, playGenPlaylist, stopMusic } from "./chiptune.js";
 import { cropSprite } from "./battle-sim.js";
 
 const SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
@@ -529,6 +529,8 @@ function refreshHuds() {
 async function startEncounter() {
   const my = ++token;
   busy = false;
+  const region = setup.p?.generation || setup.gen;
+  if (region) playGenPlaylist(new Set([region]));
   const level = setup.level;
   const maxHp = statAt(setup.p.stats?.hp || 50, level);
   const team = getTeamIds();
@@ -833,7 +835,7 @@ async function throwBall(id) {
       s.style.cssText = `left:${x1}px;top:${yFloor}px;--dx:${Math.cos((i / 6) * Math.PI * 2) * 46}px;--dy:${Math.sin((i / 6) * Math.PI * 2) * 30 - 18}px`;
       fx.appendChild(s);
     }
-    playSfx("fanfare");
+    playMusic("victory");
     await say(`Gotcha! ${enc.name} was caught!`, my, 900);
     return finish(true, null, id);
   }
@@ -850,6 +852,7 @@ async function throwBall(id) {
 
 function finish(caught, end, ballId) {
   if (!enc) return;
+  if (!caught) playMusic("defeat");
   enc.over = true;
   busy = false;
   pushHistory({ id: enc.id, name: enc.name, level: enc.level, caught, end, ball: ballId, throws: enc.throws, turns: enc.turn });
@@ -874,6 +877,7 @@ function nav(where) {
   token++;
   busy = false;
   enc = null;
+  stopMusic();
   if (where === "pick") return renderPick();
   if (where === "setup") return setup.p ? renderSetup() : renderPick();
 }
@@ -941,6 +945,7 @@ function onChange(e) {
 }
 
 export function stopCatch() {
+  if (root) stopMusic();
   token++;
   busy = false;
   enc = null;

@@ -606,3 +606,15 @@
 .qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(5) { transition-delay: 0.48s; }
 .qh-choice-rush:hover .qh-art-grid .px-sprite:nth-child(6) { transition-delay: 0.6s; }
 .qh-choice-wtp:focus-visible .qh-silhouette { filter: none; opacity: 1; }
+
+/* Games hub: every game card fits on screen and new games wrap into the grid.
+   Wide screens put all cards in one row; leave room for the floating nav. */
+.app-screen .quiz-hub-body:has(> .qh-choices),
+.app-screen .quiz-hub-body:has(.qh-choices) {
+  padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 900px) {
+  .app-screen .quiz-hub-body:has(.qh-choices) { max-width: 1240px; }
+  .qh-choices { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .qh-choice-text small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+}

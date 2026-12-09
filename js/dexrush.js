@@ -4,7 +4,7 @@
 // ==========================================
 
 import { escapeHtml } from "./utils.js";
-import { playGenPlaylist, stopMusic, musicToggleHtml, playSfx } from "./chiptune.js";
+import { playGenPlaylist, playMusic, stopMusic, musicToggleHtml, playSfx } from "./chiptune.js";
 import { mountBattle, stopBattle } from "./battle-sim.js";
 import { mountCatch, stopCatch } from "./catch-sim.js";
 
@@ -498,8 +498,7 @@ function finishRun(gaveUp) {
   state.finished = true;
   stopTimer();
   clearSavedRun();
-  stopMusic();
-  playSfx(state.found.size === state.pool.length ? "fanfare" : "end");
+  playMusic(state.found.size === state.pool.length ? "victory" : "defeat");
   // Reveal what was missed
   state.pool.forEach((s) => {
     if (state.found.has(s.id)) return;
