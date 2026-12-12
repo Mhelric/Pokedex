@@ -1,0 +1,9 @@
+// Serves the narrator clips in ../narration as static files (no Worker script).
+// Deploy from this folder:  npx wrangler deploy
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "pokedex-narration",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "assets": { "directory": "../narration" }
+}

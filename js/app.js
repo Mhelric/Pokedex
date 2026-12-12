@@ -36,6 +36,8 @@ import {
   renderError,
   renderMoveTableRows,
 } from "./ui.js";
+import { initTeamAdd } from "./team-add.js";
+import { matchKeyword } from "./search-keywords.js";
 import { getTeam, getTeamIds, addToTeam, removeFromTeam, clearTeam, hydrateTeam } from "./team.js";
 import { startNewRound, handleGuess, stopMinigame } from "./minigame.js";
 import { initQuizHub, openQuizHub, closeQuizHub } from "./dexrush.js";
@@ -726,6 +728,14 @@ const teamPlanner = initTeamPlanner({
   toast: (msg) => showTeamToast(msg),
 });
 
+const teamAdd = initTeamAdd({
+  host: document.getElementById("team-modal"),
+  addToTeam,
+  onAdded: () => updateTeamUI(),
+  toast: (msg) => showTeamToast(msg),
+});
+document.getElementById("team-add-btn")?.addEventListener("click", () => teamAdd.open());
+
 function refreshFilterIndicator() {
   const hasActiveFilters =
     filterState.type1 !== "all" ||
@@ -1220,6 +1230,25 @@ async function applyCombinedFilters() {
         }
         return false;
       });
+
+      // Keywords ("legendary", "starter", "fire", "kanto"…) add whole groups
+      const keyword = matchKeyword(rawQuery);
+      if (keyword) {
+        let groupIds = keyword.ids;
+        if (keyword.type) {
+          const [slot1, slot2] = await Promise.all([
+            getPokemonListByType(keyword.type, 1, false, signal),
+            getPokemonListByType(keyword.type, 2, false, signal),
+          ]);
+          const names = new Set([...slot1, ...slot2].map((p) => p.name.toLowerCase()));
+          groupIds = new Set(pokedexDirectory.filter((d) => names.has(d.name.toLowerCase())).map((d) => d.id));
+        }
+        const groupItems = pokedexDirectory.filter(
+          (d) => groupIds.has(d.id) && !seenNames.has(d.name.toLowerCase()) && !candidateList.some((c) => c.id === d.id)
+        );
+        groupItems.forEach((d) => seenNames.add(d.name.toLowerCase()));
+        candidateList = [...groupItems, ...candidateList].sort((a, b) => a.id - b.id);
+      }
 
       if (filterState.gen !== "all") {
         candidateList = candidateList.filter((item) => isItemInGenRange(item, filterState.gen));
@@ -2534,6 +2563,11 @@ if (teamGrid) {
       const pokemonId = Number(removeBtn.dataset.id);
       removeFromTeam(pokemonId);
       updateTeamUI();
+      return;
+    }
+
+    if (e.target.closest("[data-team-add]")) {
+      teamAdd.open();
       return;
     }
 

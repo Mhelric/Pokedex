@@ -1,5 +1,5 @@
 // sw.js
-const SHELL_CACHE = "pokedex-shell-v98";
+const SHELL_CACHE = "pokedex-shell-v125";
 const API_CACHE = "pokedex-api-v1";
 const MAX_API_ENTRIES = 120;
 
@@ -25,6 +25,9 @@ const STATIC_ASSETS = [
   "./js/ui.js",
   "./js/game-versions.js",
   "./js/team-plan.js",
+  "./js/team-add.js",
+  "./js/battle-keys.js",
+  "./js/search-keywords.js",
   "./js/fav-book.js",
   "./js/battle-sim.js",
   "./js/catch-sim.js",
@@ -145,8 +148,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   // 2. Navigation & Static Assets: Network-First with Cache Fallback
+  const sameOrigin = url.origin === self.location.origin;
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, sameOrigin ? { cache: "no-cache" } : undefined)
       .then((networkResponse) => {
         if (networkResponse && networkResponse.ok) {
           const clone = networkResponse.clone();

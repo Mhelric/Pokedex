@@ -23,11 +23,11 @@
     <meta name="twitter:image" content="https://pokedexapp-v1.vercel.app/og-image.png" />
     <link rel="stylesheet" href="styles/main.css?v=29" />
     <link rel="stylesheet" href="styles/retro-ui.css?v=30" />
-    <link rel="stylesheet" href="styles/themes.css?v=29" />
+    <link rel="stylesheet" href="styles/themes.css?v=39" />
     <link rel="stylesheet" href="styles/animations.css?v=29" />
-    <link rel="stylesheet" href="styles/quiz.css?v=29">
-    <link rel="stylesheet" href="styles/polish.css?v=34" />
-    <link rel="stylesheet" href="styles/features.css?v=20" />
+    <link rel="stylesheet" href="styles/quiz.css?v=30">
+    <link rel="stylesheet" href="styles/polish.css?v=35" />
+    <link rel="stylesheet" href="styles/features.css?v=29" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -304,7 +304,7 @@
                 <input 
                     type="text" 
                     id="search-input" 
-                    placeholder="Search Pokémon by name or ID..." 
+                    placeholder="Search name, #, type, region, legendary…" 
                     aria-label="Search Pokémon by name or ID" 
                     autocomplete="off" 
                 />
@@ -437,6 +437,7 @@
                 <div class="team-header">
                     <h2 id="team-modal-title">My Team (<span id="team-count">0</span>/6)</h2>
                     <div class="team-header-actions">
+                        <button id="team-add-btn" class="btn-secondary ta-open-btn" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add Pokémon</button>
                         <button id="team-share-btn" class="btn-secondary tp-share-btn" type="button"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share</button>
                         <button id="clear-team-btn" class="btn-secondary" type="button">Clear team</button>
                     </div>
@@ -819,7 +820,7 @@
         </div>
     </nav>
 
-    <script type="module" src="js/app.js?v=38"></script>
+    <script type="module" src="js/app.js?v=43"></script>
     <!-- Before </body> -->
     <script>
     if ('serviceWorker' in navigator && !window.Capacitor?.isNativePlatform?.()) {

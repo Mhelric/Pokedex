@@ -160,7 +160,7 @@ html:not([data-theme="retro-gb"]) .modal-floating-game .game-pill-btn[style*="--
   box-shadow: inset 3px 0 0 var(--g1);
 }
 html:not([data-theme="retro-gb"]) .modal-floating-game .game-pill-btn.active[style*="--g1"] {
-  background: linear-gradient(110deg, var(--g1) 0%, var(--g1) 38%, var(--g2) 62%, var(--g2) 100%) !important;
+  background: linear-gradient(110deg, var(--g1) 0 50%, var(--g2) 50% 100%) !important;
   border-color: transparent !important;
   color: var(--g-ink) !important;
   text-shadow: var(--g-shadow, none);
@@ -176,7 +176,7 @@ html:not([data-theme="retro-gb"]) .modal-floating-game .game-pill-btn.active[sty
 }
 
 html:not([data-theme="retro-gb"]) .modal-floating-game .game-fab-btn.game-colored[style*="--g1"] {
-  background: linear-gradient(120deg, var(--g1) 0%, var(--g1) 35%, var(--g2) 65%, var(--g2) 100%) !important;
+  background: linear-gradient(120deg, var(--g1) 0 50%, var(--g2) 50% 100%) !important;
   border-color: color-mix(in srgb, var(--g1) 70%, #000000) !important;
   color: var(--g-ink) !important;
   text-shadow: var(--g-shadow, none);

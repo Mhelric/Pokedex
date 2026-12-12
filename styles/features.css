@@ -1475,7 +1475,7 @@ body.game-playing .bottom-action-bar { transform: translateY(calc(100% + 24px));
 .cs-best-item span { font-size: 0.7rem; font-weight: 700; color: var(--qh-muted); }
 .cs-best-item b { font-size: 1rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .cs-ball-img { width: 30px; height: 30px; image-rendering: pixelated; }
-.cs-go-bar { position: sticky; bottom: 0; display: flex; justify-content: center; padding: 12px 0 2px; margin-top: -64px; background: linear-gradient(to bottom, transparent, var(--qh-bg) 40%); }
+.cs-go-bar { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: center; padding: 10px 0 12px; margin-top: 12px; background: var(--qh-bg); border-top: 1px solid var(--qh-line); }
 .cs-go { min-width: min(320px, 100%); justify-content: center; }
 .cs-hist-title { margin-top: 18px; }
 .cs-hist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
@@ -1577,3 +1577,438 @@ body.game-playing .bottom-action-bar { transform: translateY(calc(100% + 24px));
 .cs-root .bs-pick-list .bs-pick { padding: 4px 4px 6px; }
 .cs-root .bs-pick-list .bs-pick img { width: 56px; height: 56px; }
 .cs-root .cs-hist-title { margin-top: 14px; }
+
+/* Team: add Pokémon picker */
+.team-card.team-slot-empty[data-team-add] { pointer-events: auto; cursor: pointer; font: inherit; color: inherit; transition: border-color 0.2s ease, transform 0.15s ease; }
+.team-card.team-slot-empty[data-team-add]:hover { border-color: #ef4444; transform: translateY(-2px); }
+.team-slot-empty .team-empty-slot-label i { font-size: 0.7em; margin-right: 2px; }
+.ta-empty-add { width: auto; display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 18px; }
+.ta-open-btn { display: inline-flex; align-items: center; gap: 6px; }
+.ta-sheet { position: absolute; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgba(15, 23, 42, 0.45); }
+.ta-sheet.hidden { display: none; }
+.ta-panel {
+  width: min(720px, 100%); max-height: min(82%, 640px); display: flex; flex-direction: column; gap: 10px;
+  padding: 14px 16px calc(14px + env(safe-area-inset-bottom, 0px)); border-radius: 18px 18px 0 0;
+  background: #ffffff; color: #0f172a; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.18);
+  animation: taUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes taUp { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (min-width: 760px) { .ta-sheet { align-items: center; } .ta-panel { border-radius: 18px; } }
+.ta-head { display: flex; align-items: center; justify-content: space-between; }
+.ta-head strong { font-size: 1rem; font-weight: 800; }
+.ta-count { color: #64748b; font-weight: 700; }
+.ta-close { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #e2e8f0; background: #f8fafc; color: inherit; cursor: pointer; }
+.ta-search { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid #e2e8f0; background: #f8fafc; color: #64748b; }
+.ta-search:focus-within { border-color: #ef4444; }
+.ta-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #0f172a; font: inherit; font-weight: 600; }
+.ta-list { overflow-y: auto; min-height: 120px; overscroll-behavior: contain; }
+.ta-sec { margin: 0 0 6px; font-size: 0.7rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; color: #64748b; }
+.ta-hint { text-align: center; color: #64748b; font-size: 0.85rem; padding: 20px 0; }
+.ta-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.ta-pick { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 4px 6px; border-radius: 12px; border: 1px solid #e2e8f0; background: #f8fafc; color: inherit; font: inherit; cursor: pointer; transition: border-color 0.2s ease, transform 0.15s ease; }
+.ta-pick:hover:not(:disabled) { border-color: #ef4444; transform: translateY(-2px); }
+.ta-pick:disabled { opacity: 0.45; cursor: default; }
+.ta-pick img { width: 56px; height: 56px; image-rendering: pixelated; }
+.ta-name { font-size: 0.72rem; font-weight: 800; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-num { font-size: 0.6rem; font-weight: 700; color: #64748b; }
+[data-theme="classic-dark"] .ta-panel { background: #0f172a; color: #f1f5f9; }
+[data-theme="classic-dark"] .ta-search, [data-theme="classic-dark"] .ta-pick, [data-theme="classic-dark"] .ta-close { background: #1e293b; border-color: #334155; }
+[data-theme="classic-dark"] .ta-search input { color: #f1f5f9; }
+[data-theme="retro-gb"] .ta-sheet { background: rgba(15, 56, 15, 0.45); }
+[data-theme="retro-gb"] .ta-panel { background: #9bbc0f; color: #0f380f; border: 3px solid #0f380f; box-shadow: none; }
+[data-theme="retro-gb"] .ta-search, [data-theme="retro-gb"] .ta-pick, [data-theme="retro-gb"] .ta-close { background: #8bac0f; border-color: #306230; color: #0f380f; }
+[data-theme="retro-gb"] .ta-search input { color: #0f380f; }
+[data-theme="retro-gb"] .ta-count, [data-theme="retro-gb"] .ta-num, [data-theme="retro-gb"] .ta-sec, [data-theme="retro-gb"] .ta-hint { color: #306230; }
+
+/* While a game hides the nav bar, give its space back to the game screen */
+body.game-playing { padding-bottom: 0 !important; }
+/* Start bar sits flush with the bottom edge (covers the body's padding) */
+.cs-go-bar { bottom: -20px; padding-bottom: 20px; margin-bottom: -20px; }
+
+/* ==========================================================================
+   Battle Sim: classic handheld battle layout
+   Dark message box on the left, framed command menu on the right, cream
+   info boxes on the field. Colours come from the active site theme.
+   ========================================================================== */
+.bs-root {
+  --bm-msg-bg: #2a3848;
+  --bm-msg-ink: #f8f8f8;
+  --bm-msg-edge: #c8603c;
+  --bm-msg-line: #f0d8a8;
+  --bm-menu-bg: #fcfcfc;
+  --bm-menu-ink: #303040;
+  --bm-menu-edge: #6a6890;
+  --bm-menu-line: #c8c8dc;
+  --bm-cursor: #303040;
+  --bm-hud-bg: #f8f8d8;
+  --bm-hud-ink: #303828;
+  --bm-hud-edge: #404830;
+  --bm-tray: #e8e0d0;
+}
+[data-theme="classic-dark"] .bs-root {
+  --bm-msg-bg: #0b1220;
+  --bm-msg-ink: #f1f5f9;
+  --bm-msg-edge: #f59e0b;
+  --bm-msg-line: #334155;
+  --bm-menu-bg: #1e293b;
+  --bm-menu-ink: #f1f5f9;
+  --bm-menu-edge: #64748b;
+  --bm-menu-line: #334155;
+  --bm-cursor: #f59e0b;
+  --bm-hud-bg: #1e293b;
+  --bm-hud-ink: #f1f5f9;
+  --bm-hud-edge: #94a3b8;
+  --bm-tray: #0f172a;
+}
+[data-theme="retro-gb"] .bs-root {
+  --bm-msg-bg: #0f380f;
+  --bm-msg-ink: #9bbc0f;
+  --bm-msg-edge: #0f380f;
+  --bm-msg-line: #8bac0f;
+  --bm-menu-bg: #9bbc0f;
+  --bm-menu-ink: #0f380f;
+  --bm-menu-edge: #0f380f;
+  --bm-menu-line: #306230;
+  --bm-cursor: #0f380f;
+  --bm-hud-bg: #9bbc0f;
+  --bm-hud-ink: #0f380f;
+  --bm-hud-edge: #0f380f;
+  --bm-tray: #8bac0f;
+}
+[data-theme="bloom"] .bs-root {
+  --bm-msg-bg: #831843;
+  --bm-msg-ink: #fff1f7;
+  --bm-msg-edge: #f472b6;
+  --bm-msg-line: #fbcfe8;
+  --bm-menu-bg: #fff7fb;
+  --bm-menu-ink: #500724;
+  --bm-menu-edge: #be185d;
+  --bm-menu-line: #fbcfe8;
+  --bm-cursor: #be185d;
+  --bm-hud-bg: #fff7fb;
+  --bm-hud-ink: #500724;
+  --bm-hud-edge: #be185d;
+  --bm-tray: #fce7f3;
+}
+
+/* Info boxes */
+.bs-root .bs-hud {
+  background: var(--bm-hud-bg) !important;
+  color: var(--bm-hud-ink) !important;
+  border: 3px solid var(--bm-hud-edge) !important;
+  border-radius: 10px 10px 10px 2px !important;
+  box-shadow: 3px 3px 0 color-mix(in srgb, var(--bm-hud-edge) 35%, transparent) !important;
+  padding: 6px 10px 7px !important;
+}
+.bs-root .bs-hud-me { border-radius: 10px 2px 10px 10px !important; }
+.bs-root .bs-hud-top strong { text-transform: uppercase; letter-spacing: 0.04em; font-weight: 900; }
+.bs-root .bs-lv { opacity: 1; font-weight: 900; }
+.bs-root .bs-lv::first-letter { font-size: 0.8em; }
+
+/* Bottom tray */
+.bs-root .bs-panel {
+  margin-top: 0;
+  padding: 6px;
+  border-radius: 0 0 16px 16px;
+  border: 0;
+  background: var(--bm-tray);
+  min-height: 112px;
+  display: grid;
+  gap: 6px;
+}
+.bs-root .bs-field { border-radius: 16px 16px 0 0; }
+.bs-root .bs-panel.bs-p-cmd,
+.bs-root .bs-panel.bs-p-confirm { grid-template-columns: minmax(0, 1fr) minmax(170px, 42%); }
+.bs-root .bs-panel.bs-p-confirm { grid-template-columns: minmax(0, 1fr) minmax(110px, 26%); }
+.bs-root .bs-panel.bs-p-fight .bs-msg { display: none; }
+.bs-root .bs-panel.bs-p-fight .bs-moves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 34%); gap: 6px; }
+.bs-root .bs-panel.bs-p-cmd .bs-moves,
+.bs-root .bs-panel.bs-p-confirm .bs-moves { display: block; }
+
+/* Message box */
+.bs-root .bs-msg {
+  min-height: 100px;
+  margin: 0;
+  padding: 12px 16px;
+  align-items: flex-start;
+  border-radius: 10px;
+  background: var(--bm-msg-bg);
+  color: var(--bm-msg-ink);
+  border: 3px solid var(--bm-msg-edge);
+  box-shadow: inset 0 0 0 2px var(--bm-msg-line);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+.bs-root .bs-msg-done::after { color: var(--bm-msg-edge); }
+
+/* Menus */
+.bs-root .bs-menu {
+  height: 100%;
+  min-height: 100px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bm-menu-bg);
+  color: var(--bm-menu-ink);
+  border: 3px solid var(--bm-menu-edge);
+  box-shadow: inset 0 0 0 2px var(--bm-menu-line);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-content: center;
+  gap: 2px 8px;
+  animation: none;
+}
+.bs-root .bs-yesno { grid-template-columns: 1fr; }
+.bs-root .bs-move-side { grid-template-columns: 1fr; align-content: space-between; gap: 4px; }
+.bs-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 4px 6px 4px 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.bs-opt::before {
+  content: "▶";
+  position: absolute;
+  left: 4px;
+  font-size: 0.7rem;
+  color: var(--bm-cursor);
+  opacity: 0;
+}
+.bs-opt:hover:not(:disabled)::before,
+.bs-opt:focus-visible::before,
+.bs-opt:focus:not(:disabled)::before { opacity: 1; }
+.bs-opt:hover:not(:disabled) { background: color-mix(in srgb, var(--bm-menu-line) 45%, transparent); }
+.bs-opt:focus { outline: none; }
+.bs-opt:focus-visible { box-shadow: inset 0 0 0 2px var(--bm-cursor); }
+.bs-opt:disabled { opacity: 0.35; cursor: default; }
+.bs-move-opt { font-size: 0.86rem; }
+.bs-back-opt { min-height: 32px; font-size: 0.8rem; }
+
+/* Move details */
+.bs-move-info { display: flex; flex-direction: column; gap: 3px; font-size: 0.78rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+.bs-mi-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.bs-mi-type { display: inline-flex; align-items: center; gap: 4px; }
+.bs-mi-type .bs-t { width: 15px; height: 15px; }
+.bs-mi-eff { margin-top: 2px; font-size: 0.66rem; padding: 1px 6px; border-radius: 4px; align-self: flex-start; background: color-mix(in srgb, var(--bm-menu-line) 60%, transparent); }
+.bs-mi-eff.eff-super { background: #16a34a; color: #fff; }
+.bs-mi-eff.eff-weak { background: #f59e0b; color: #1f1300; }
+.bs-mi-eff.eff-none { background: #64748b; color: #fff; }
+[data-theme="retro-gb"] .bs-mi-eff { background: var(--gb-darkest) !important; color: var(--gb-lightest) !important; }
+[data-theme="retro-gb"] .bs-mi-type .bs-t { filter: grayscale(1); }
+
+/* Party list and result stay full width */
+.bs-root .bs-panel.bs-p-party,
+.bs-root .bs-panel.bs-p-text { grid-template-columns: 1fr; }
+.bs-root .bs-panel.bs-p-party .bs-msg { min-height: 0; padding: 8px 14px; }
+.bs-root .bs-panel .bs-result { background: var(--bm-menu-bg); color: var(--bm-menu-ink); border: 3px solid var(--bm-menu-edge); border-radius: 10px; padding: 12px; }
+
+@media (max-width: 520px) {
+  .bs-root .bs-msg { font-size: 0.86rem; padding: 10px 12px; min-height: 92px; }
+  .bs-root .bs-panel.bs-p-cmd { grid-template-columns: minmax(0, 1fr) minmax(150px, 46%); }
+  .bs-root .bs-panel.bs-p-fight .bs-moves { grid-template-columns: 1fr; }
+  .bs-root .bs-move-side { grid-template-columns: 1fr auto; align-items: center; min-height: 0; }
+  .bs-opt { font-size: 0.82rem; min-height: 34px; padding-left: 18px; }
+  .bs-move-opt { font-size: 0.76rem; }
+}
+
+/* Battle + Catching Sim: the bottom tray keeps one fixed height in every menu */
+.bs-root .bs-panel { height: 132px; min-height: 0; box-sizing: border-box; overflow: hidden; }
+.bs-root .bs-panel > .bs-msg,
+.bs-root .bs-panel .bs-menu { min-height: 0; height: 100%; box-sizing: border-box; }
+.bs-root .bs-panel .bs-moves { min-height: 0; height: 100%; }
+.bs-root .bs-panel.bs-p-text .bs-moves:empty { display: none; }
+.bs-root .bs-panel.bs-p-text .bs-moves:not(:empty) { overflow-y: auto; }
+.bs-root .bs-panel .bs-result { height: 100%; box-sizing: border-box; overflow-y: auto; padding: 8px 12px; gap: 4px; justify-content: center; }
+.bs-root .bs-panel .bs-result strong { font-size: 1.05rem; }
+.bs-root .bs-panel .bs-result-actions { margin-top: 2px; }
+/* Party: message on top, list scrolls inside the tray */
+.bs-root .bs-panel.bs-p-party { grid-template-rows: auto minmax(0, 1fr); }
+.bs-root .bs-panel.bs-p-party .bs-msg { height: auto; }
+.bs-root .bs-panel.bs-p-party .bs-moves { display: flex; gap: 6px; overflow: hidden; }
+.bs-root .bs-panel.bs-p-party .bs-party-list { flex: 1; overflow-y: auto; align-content: start; }
+.bs-root .bs-panel.bs-p-party .bs-action { grid-column: auto; height: auto; width: 84px; flex-shrink: 0; }
+/* Ball list (Catching Sim): balls scroll on the left, back on the right */
+.bs-root .bs-panel.bs-p-list .bs-msg { display: none; }
+.bs-root .bs-panel.bs-p-list .bs-moves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 24%); gap: 6px; }
+.bs-root .cs-ball-menu { display: block; padding: 6px; overflow-y: auto; }
+.bs-root .cs-ball-menu .cs-balls { max-height: none; overflow: visible; }
+.bs-root .cs-move-list { grid-template-columns: 1fr 1fr 1fr; }
+.cs-mi-note { font-size: 0.72rem; font-weight: 700; text-transform: none; letter-spacing: 0; line-height: 1.3; opacity: 0.85; }
+/* Only one ▶ cursor: the hovered option wins over the focused one */
+.bs-menu:hover .bs-opt:not(:hover)::before { opacity: 0; }
+.bs-menu:hover .bs-opt:focus:not(:hover) { background: transparent; }
+@media (max-width: 520px) {
+  .bs-root .bs-panel { height: 150px; }
+  .bs-root .bs-panel.bs-p-fight .bs-moves { grid-template-columns: minmax(0, 1fr) 108px; }
+  .bs-root .bs-panel.bs-p-fight .bs-move-side { grid-template-columns: 1fr; align-items: stretch; }
+  .bs-root .bs-fight-list { grid-template-columns: 1fr 1fr; padding: 4px 6px; }
+  .bs-root .cs-move-list { grid-template-columns: 1fr 1fr; }
+  .bs-root .bs-panel.bs-p-list .bs-moves { grid-template-columns: minmax(0, 1fr) 84px; }
+  .bs-move-info { font-size: 0.66rem; }
+}
+
+/* ==========================================================================
+   Battle Sim party screen (switching): covers the field, lead box on the
+   left, the rest as rows on the right. Colours follow the site theme.
+   ========================================================================== */
+.bs-root {
+  --ps-bg: #1f6f6a;
+  --ps-stripe: #2a827c;
+  --ps-slot: #3a78c8;
+  --ps-slot-2: #58a0e8;
+  --ps-ink: #ffffff;
+  --ps-edge: #20406c;
+  --ps-lead: #6ab8f0;
+  --ps-focus: #f08030;
+  --ps-faint: #a04848;
+}
+[data-theme="classic-dark"] .bs-root { --ps-bg: #0b1220; --ps-stripe: #111a2c; --ps-slot: #1e3a5f; --ps-slot-2: #2b4f7a; --ps-edge: #0f172a; --ps-lead: #2b4f7a; --ps-focus: #f59e0b; --ps-faint: #5b2330; }
+[data-theme="retro-gb"] .bs-root { --ps-bg: #8bac0f; --ps-stripe: #9bbc0f; --ps-slot: #306230; --ps-slot-2: #306230; --ps-ink: #9bbc0f; --ps-edge: #0f380f; --ps-lead: #306230; --ps-focus: #0f380f; --ps-faint: #0f380f; }
+[data-theme="bloom"] .bs-root { --ps-bg: #9d174d; --ps-stripe: #ad1d58; --ps-slot: #db2777; --ps-slot-2: #f472b6; --ps-edge: #500724; --ps-lead: #f472b6; --ps-focus: #fde047; --ps-faint: #6b2140; }
+
+.bs-party-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: minmax(150px, 34%) minmax(0, 1fr);
+  gap: 10px;
+  padding: 10px;
+  background: repeating-linear-gradient(170deg, var(--ps-bg) 0 6px, var(--ps-stripe) 6px 9px);
+  animation: bsPsIn 0.18s ease-out;
+}
+@keyframes bsPsIn { from { opacity: 0; } to { opacity: 1; } }
+.bs-ps-lead { display: flex; align-items: center; }
+.bs-ps-list { display: grid; grid-template-rows: repeat(5, minmax(0, 1fr)); gap: 5px; min-height: 0; }
+
+.bs-ps-slot {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) minmax(90px, 42%);
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas: "icon name hp" "icon lv num";
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 0;
+  padding: 2px 10px 2px 4px;
+  border-radius: 8px 22px 22px 8px;
+  border: 2px solid var(--ps-edge);
+  background: linear-gradient(to bottom, var(--ps-slot-2) 0 50%, var(--ps-slot) 50%);
+  color: var(--ps-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+}
+.bs-ps-slot.empty { background: transparent; border-style: dashed; opacity: 0.35; box-shadow: none; cursor: default; }
+.bs-ps-slot:not(:disabled):not(.empty):hover,
+.bs-ps-slot:focus-visible { outline: 3px solid var(--ps-focus); outline-offset: 0; }
+.bs-ps-slot:focus { outline: none; }
+.bs-ps-slot:focus-visible,
+.bs-ps-slot:not(:disabled):not(.empty):hover { outline: 3px solid var(--ps-focus); }
+.bs-ps-slot.fainted { background: linear-gradient(to bottom, color-mix(in srgb, var(--ps-faint) 80%, #fff) 0 50%, var(--ps-faint) 50%); }
+.bs-ps-slot:disabled { cursor: default; }
+.bs-ps-slot.active:not(.lead) { opacity: 0.7; }
+
+.bs-ps-icon { grid-area: icon; width: 44px; height: 44px; display: grid; place-items: center; }
+.bs-ps-icon img { width: 44px; height: 44px; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.35)); }
+.bs-ps-name { grid-area: name; font-weight: 900; font-size: 0.82rem; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35); }
+.bs-ps-lv { grid-area: lv; font-weight: 900; font-size: 0.74rem; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35); }
+.bs-ps-hp { grid-area: hp; display: flex; align-items: stretch; height: 11px; padding: 2px; background: #3a3a3a; border-radius: 3px; }
+.bs-ps-hptag { display: flex; align-items: center; padding: 0 3px; font-size: 0.5rem; font-weight: 900; color: #f8b800; font-family: ui-monospace, Consolas, monospace; }
+.bs-ps-track { flex: 1; background: #506050; overflow: hidden; }
+.bs-ps-track .bs-hp-fill { height: 100%; display: block; }
+.bs-ps-num { grid-area: num; justify-self: end; font-weight: 900; font-size: 0.74rem; font-family: ui-monospace, Consolas, monospace; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35); }
+[data-theme="retro-gb"] .bs-ps-name,
+[data-theme="retro-gb"] .bs-ps-lv,
+[data-theme="retro-gb"] .bs-ps-num { text-shadow: none; }
+[data-theme="retro-gb"] .bs-ps-icon img { filter: none; }
+[data-theme="retro-gb"] .bs-ps-hp { background: var(--gb-darkest); }
+[data-theme="retro-gb"] .bs-ps-hptag { color: var(--gb-lightest); }
+[data-theme="retro-gb"] .bs-ps-track { background: var(--gb-light); }
+
+/* Lead Pokémon: the big box */
+.bs-ps-slot.lead {
+  height: auto;
+  min-height: 70%;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto auto auto auto auto;
+  grid-template-areas: "icon" "name" "lv" "hp" "num";
+  row-gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 3px solid var(--ps-focus);
+  background: var(--ps-lead);
+  justify-items: center;
+}
+.bs-ps-slot.lead .bs-ps-icon,
+.bs-ps-slot.lead .bs-ps-icon img { width: 56px; height: 56px; }
+.bs-ps-slot.lead .bs-ps-hp { width: 100%; }
+.bs-ps-slot.lead .bs-ps-num { justify-self: end; }
+
+/* Panel under the party screen: message + Cancel */
+.bs-root .bs-panel.bs-p-party { grid-template-rows: none; grid-template-columns: minmax(0, 1fr) minmax(110px, 26%); }
+.bs-root .bs-panel.bs-p-party.bs-p-forced { grid-template-columns: 1fr; }
+.bs-root .bs-panel.bs-p-party .bs-msg { height: 100%; padding: 12px 16px; }
+.bs-root .bs-panel.bs-p-party .bs-moves { display: block; overflow: visible; }
+.bs-root .bs-panel.bs-p-party.bs-p-forced .bs-moves { display: none; }
+
+@media (max-width: 560px) {
+  .bs-party-screen { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 6px; padding: 6px; }
+  .bs-ps-lead .bs-ps-slot.lead { min-height: 0; grid-template-columns: 44px minmax(0, 1fr) minmax(90px, 42%); grid-template-rows: 1fr 1fr; grid-template-areas: "icon name hp" "icon lv num"; justify-items: stretch; padding: 4px 10px 4px 4px; }
+  .bs-ps-slot.lead .bs-ps-icon, .bs-ps-slot.lead .bs-ps-icon img { width: 40px; height: 40px; }
+  .bs-ps-slot { grid-template-columns: 36px minmax(0, 1fr) minmax(76px, 40%); }
+  .bs-ps-icon, .bs-ps-icon img { width: 36px; height: 36px; }
+  .bs-ps-name { font-size: 0.72rem; }
+}
+
+/* Battle Sim bag */
+.bs-root .bs-panel.bs-p-list .bs-moves { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, 30%); gap: 6px; }
+.bs-root .bs-bag-list { grid-template-columns: 1fr 1fr; align-content: start; overflow-y: auto; padding: 6px 8px; }
+.bs-bag-opt { gap: 6px; min-height: 32px; font-size: 0.78rem; }
+.bs-bag-opt img { width: 24px; height: 24px; image-rendering: pixelated; flex-shrink: 0; }
+.bs-bag-opt span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.bs-bag-opt b { font-size: 0.72rem; opacity: 0.8; }
+/* Keyboard cursor: the focused option shows ▶ like the hovered one */
+.bs-opt:focus-visible { box-shadow: none; background: color-mix(in srgb, var(--bm-menu-line) 45%, transparent); }
+@media (max-width: 520px) {
+  .bs-root .bs-bag-list { grid-template-columns: 1fr; }
+  .bs-root .bs-panel.bs-p-list .bs-moves { grid-template-columns: minmax(0, 1fr) 96px; }
+}
+.bs-ps-icon img { transform: scale(1.5); }
+.bs-ps-slot.lead .bs-ps-icon img { transform: scale(1.7); }
+.bs-ps-slot:focus-visible, .bs-ps-slot:focus:not(:disabled) { outline: 3px solid var(--ps-focus); }
+
+/* Catching Sim ball (moved by script along a real arc) */
+.cs-ball-fx {
+  position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: -36px 0 0 -18px;
+  image-rendering: pixelated; z-index: 3; transform-origin: 50% 80%; pointer-events: none;
+  filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25));
+  will-change: transform;
+}
+.cs-ball-fx.cs-open { filter: brightness(1.8) drop-shadow(0 0 10px #fff) drop-shadow(0 0 4px #fca5a5); }
+.cs-ball-fx.cs-locked { filter: brightness(0.7) saturate(0.7) drop-shadow(0 2px 0 rgba(0, 0, 0, 0.25)); transition: filter 0.3s ease; }
+.cs-absorb { animation: csAbsorbIn 0.4s cubic-bezier(0.5, 0, 0.75, 0) forwards; }
+@keyframes csAbsorbIn {
+  0% { filter: none; }
+  35% { filter: brightness(0) sepia(1) saturate(8) hue-rotate(-30deg) brightness(1.6); transform: scale(1); opacity: 1; }
+  100% { filter: brightness(0) sepia(1) saturate(8) hue-rotate(-30deg) brightness(1.6); transform: scale(0.02); opacity: 0; }
+}
+.bs-mon.bs-flip { scale: -1 1; }

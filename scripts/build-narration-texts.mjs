@@ -60,7 +60,9 @@ function addLine(p, desc) {
 for (const p of summaries) {
   const flavor = speciesMap.get(p.speciesId || p.id)?.flavor || [];
   const entries = flavor.map((e) => ({ version: e.version, flavorText: e.text }));
-  addLine(p, pickDefaultOption(buildGameOptions(entries, p.generation))?.flavorText); // default: debut game
+  const options = buildGameOptions(entries, p.generation);
+  addLine(p, pickDefaultOption(options)?.flavorText); // default: debut game
+  for (const o of options) if (o.gen <= 2 && o.flavorText) addLine(p, o.flavorText); // every Gen 1-2 game
   if (flavor.length) addLine(p, (flavor.find((e) => SV.includes(e.version)) || flavor[flavor.length - 1]).text);
 }
 // Settings preview lines

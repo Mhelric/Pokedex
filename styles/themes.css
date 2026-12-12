@@ -3328,3 +3328,97 @@ body[data-theme="bloom"] {
   background: linear-gradient(135deg, #f472b6 0%, #db2777 100%) !important;
   box-shadow: 0 6px 18px rgba(219, 39, 119, 0.3) !important;
 }
+/* Ability chips: keep the name and its badge apart (wide retro font) */
+.ability-title-row { gap: 10px; }
+.ability-name { white-space: nowrap; }
+.ability-badge { flex-shrink: 0; white-space: nowrap; }
+
+/* Retro: previous / next buttons in the Pokémon detail bar */
+[data-theme="retro-gb"] .modal-step-btn {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  box-shadow: 3px 3px 0 var(--gb-dark) !important;
+}
+[data-theme="retro-gb"] .modal-step-btn:hover:not(:disabled) { background: var(--gb-dark) !important; }
+[data-theme="retro-gb"] .modal-step-btn:disabled { background: var(--gb-light) !important; color: var(--gb-dark) !important; box-shadow: none !important; opacity: 0.7; }
+/* Ability pills grow to fit their name and badge, then wrap */
+.abilities-list { display: flex !important; flex-wrap: wrap; gap: 8px; }
+.abilities-list .ability-card { flex: 0 0 auto; width: auto !important; min-width: 140px; max-width: 100%; }
+
+/* Evolution chain: trigger pills and form tags stay on one line */
+.evo-trigger-pill,
+.battle-trigger-pill,
+.battle-form-tag { white-space: nowrap !important; flex-wrap: nowrap !important; max-width: none !important; width: max-content !important; }
+.evo-trigger-pill > span,
+.battle-trigger-pill > span { white-space: nowrap !important; }
+.battle-form-tag { padding: 2px 8px; }
+
+/* Retro: evolution pills and tags in the Game Boy palette */
+[data-theme="retro-gb"] .evo-trigger-pill,
+[data-theme="retro-gb"] .battle-trigger-pill {
+  background: var(--gb-lightest) !important;
+  color: var(--gb-darkest) !important;
+  border: 2px solid var(--gb-darkest) !important;
+  border-radius: 4px !important;
+  box-shadow: none !important;
+}
+[data-theme="retro-gb"] .evo-trigger-pill *,
+[data-theme="retro-gb"] .battle-trigger-pill * { color: var(--gb-darkest) !important; }
+[data-theme="retro-gb"] .battle-form-tag {
+  background: var(--gb-darkest) !important;
+  color: var(--gb-lightest) !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+}
+[data-theme="retro-gb"] .evo-arrow-char,
+[data-theme="retro-gb"] .evo-arrow-svg { color: var(--gb-darkest) !important; }
+
+/* Evolution trees: crisp pixel sprites (96px canvases have empty margins, so
+   draw them a bit larger than the old artwork box) */
+.evo-img { width: 64px !important; height: 64px !important; image-rendering: pixelated; transform: scale(1.25); }
+.eevee-branches-grid .evo-img { width: 52px !important; height: 52px !important; }
+
+/* Evolution branches: each column grows to fit its one-line label, so
+   labels never overlap; the row scrolls sideways if the screen is narrow */
+.evo-stage-branches > .evo-branch-col,
+.evo-stage-branches[data-count="2"] > .evo-branch-col,
+.evo-stage-branches[data-count="3"] > .evo-branch-col {
+  width: max-content !important;
+  min-width: 116px !important;
+  max-width: none !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.evo-branch-col .evo-connector-badge { width: max-content; max-width: none; }
+
+/* Mega X / Y and other multiple battle forms always branch side by side */
+.battle-forms-fork-container { flex-wrap: nowrap !important; width: max-content; max-width: none; gap: 10px; }
+.battle-fork-item { flex: 0 0 auto; min-width: max-content; }
+.evo-branch-col:has(.battle-forms-fork-container) { overflow: visible; }
+
+/* Wide trees shrink to fit the screen; tap to zoom to full size */
+.evolution-tree-container.evo-fit { overflow: hidden; cursor: zoom-in; }
+.evolution-tree-container.evo-fit.evo-zoomed { overflow-x: auto; cursor: zoom-out; }
+.evo-zoom-hint { display: block; text-align: center; font-size: 0.68rem; opacity: 0.6; margin-top: 6px; }
+
+/* Many branches (Eevee etc.): fixed 4-per-row grid, one-line labels,
+   shrunk to fit like other wide trees */
+.evo-stage-branches.evo-split:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]) {
+  display: grid !important;
+  grid-template-columns: repeat(4, max-content);
+  justify-content: center;
+  width: max-content !important;
+  max-width: none !important;
+  overflow: visible !important;
+  gap: 14px 10px !important;
+}
+.evo-stage-branches.evo-split:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]) > .evo-branch-col { width: auto !important; }
+.evo-trigger-pill, .evo-trigger-pill * { white-space: nowrap; }
+@media (max-width: 600px) {
+  .evo-stage-branches.evo-split:not([data-count="1"]):not([data-count="2"]):not([data-count="3"]) { grid-template-columns: repeat(2, max-content); }
+}

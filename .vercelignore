@@ -5,3 +5,4 @@ scripts
 capacitor.config.json
 package-lock.json
 pokedex_digest.txt
+narration-worker

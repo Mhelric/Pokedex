@@ -1,0 +1,11 @@
+/*
+  Access-Control-Allow-Origin: *
+
+/female/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/male/*
+  Cache-Control: public, max-age=2592000, immutable
+
+/index.json
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

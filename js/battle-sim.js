@@ -9,6 +9,7 @@
 // fetched only when the trainer screens open.
 // ==========================================
 
+import { attachBattleKeys } from "./battle-keys.js";
 import { fetchPokemonSummary, typeEffectiveness, fetchFullPokedexDirectory, normalizeSearchString, MAX_POKEMON_ID } from "./api.js";
 import { getTeamIds } from "./team.js";
 import { SUGGESTION_POOL } from "./team-plan.js";
@@ -20,6 +21,21 @@ import { getBuild, loadMoveTable, moveFromTable, itemById, DEFAULT_LEVEL } from 
 const SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
 const still = (id) => `${SPRITES}/${id}.png`;
 const stillBack = (id) => `${SPRITES}/back/${id}.png`;
+// Second source for back sprites (the CDN sometimes refuses single files)
+export const backMirror = (id) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/back/${id}.png`;
+// Your Pokémon must face the foe: if no back sprite loads and the front one
+// is used, mirror it so it still faces right
+document.addEventListener(
+  "load",
+  (e) => {
+    const img = e.target;
+    if (!(img instanceof HTMLImageElement) || !img.classList.contains("bs-mon-me")) return;
+    const src = img.currentSrc || img.src;
+    if (src.startsWith("data:") || src.startsWith("blob:")) return; // the cropped copy keeps the first decision
+    img.classList.toggle("bs-flip", !/\/back\//.test(src));
+  },
+  true
+);
 const CRIES = "https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/latest";
 const TRAINER_SPRITES = "https://play.pokemonshowdown.com/sprites/trainers";
 // Warm the two Battle Sim menu sprites so both cards show at once
@@ -163,6 +179,7 @@ function expected(att, def, m) {
 
 // ---------- module state ----------
 let root = null;
+let detachKeys = null;
 let token = 0; // bumps on every new battle/exit: stale async steps stop
 let battle = null;
 let busy = false;
@@ -170,6 +187,8 @@ let opts = {};
 
 export function stopBattle() {
   token++;
+  detachKeys?.();
+  detachKeys = null;
   busy = false;
   battle = null;
   if (root) stopMusic();
@@ -183,7 +202,7 @@ export function stopBattle() {
 function spriteImg(p, kind, cls, hidden = false) {
   const back = kind === "back";
   const id = p.id;
-  const [first, ...rest] = [back ? stillBack(id) : null, still(id)].filter(Boolean);
+  const [first, ...rest] = [back ? stillBack(id) : null, back ? backMirror(id) : null, still(id)].filter(Boolean);
   return `<span class="bs-body${hidden ? " bs-out" : ""}"><img class="${cls}" src="${first}" data-fallbacks="${escapeHtml(rest.join("|"))}" alt="" decoding="async" draggable="false" crossorigin="anonymous" /></span>`;
 }
 
@@ -295,6 +314,8 @@ async function loadTrainers() {
     const res = await fetch(new URL("../data/trainers.json", import.meta.url));
     if (!res.ok) throw new Error("trainers");
     trainerData = await res.json();
+    // Start fetching every trainer sprite in the background
+    warmTrainers(trainerData.games.flatMap(gameTrainerList), 0);
   }
   return trainerData;
 }
@@ -326,7 +347,39 @@ const gameBeaten = (g) => (readProgress()[g.id] || []).length;
 function trainerSpriteChain(slug, gen) {
   return [gen <= 5 && !/-gen\d+$/.test(slug) ? `${TRAINER_SPRITES}/${slug}-gen${gen}.png` : null, `${TRAINER_SPRITES}/${slug}.png`].filter(Boolean);
 }
+// Resolved trainer sprite URL per slug+gen, so screens can wait until every
+// sprite is ready and then show them all at once (no 404 → fallback stagger)
+const trainerResolved = new Map();
+function resolveTrainer(slug, gen) {
+  const key = `${slug}|${gen}`;
+  if (trainerResolved.has(key)) return trainerResolved.get(key);
+  const chain = trainerSpriteChain(slug, gen);
+  const p = new Promise((done) => {
+    let i = 0;
+    const next = () => {
+      if (i >= chain.length) return done(null);
+      const url = chain[i++];
+      const img = new Image();
+      img.onload = () => {
+        trainerResolved.set(key, url);
+        (img.decode ? img.decode().catch(() => {}) : Promise.resolve()).then(() => done(url));
+      };
+      img.onerror = next;
+      img.src = url;
+    };
+    next();
+  });
+  trainerResolved.set(key, p);
+  return p;
+}
+function warmTrainers(list, ms = 4000) {
+  const all = Promise.all(list.map(([slug, gen]) => resolveTrainer(slug, gen)));
+  return Promise.race([all, new Promise((r) => setTimeout(r, ms))]);
+}
+const gameTrainerList = (g) => g.groups.flatMap((gr) => gr.trainers.map((t) => [t.sprite, g.gen]));
 function trainerImg(slug, gen, cls) {
+  const known = trainerResolved.get(`${slug}|${gen}`);
+  if (typeof known === "string") return `<img class="${cls}" src="${known}" alt="" decoding="async" draggable="false" />`;
   const [first, ...rest] = trainerSpriteChain(slug, gen);
   return `<img class="${cls}" src="${first}" data-fallbacks="${escapeHtml(rest.join("|"))}" alt="" decoding="async" draggable="false" />`;
 }
@@ -489,6 +542,13 @@ async function renderGames() {
     root.innerHTML = `${head("Battle Sim", "Trainer battles", 'data-bs-nav="home"')}<div class="bs-loading"><p>Couldn't load the trainers. Check your connection.</p><button type="button" class="qh-primary" data-bs-nav="games">Try again</button></div>`;
     return;
   }
+  const my = token;
+  await warmTrainers(
+    trainerData.games
+      .map((g) => [g.groups.find((gr) => gr.kind === "champion")?.trainers[0]?.sprite, g.gen])
+      .filter(([s]) => s)
+  );
+  if (my !== token || !root) return;
   const cards = trainerData.games
     .map((g) => {
       const done = gameBeaten(g);
@@ -510,11 +570,16 @@ async function renderGames() {
     <div class="bs-games">${cards}</div>`;
 }
 
-function renderGame(gameId) {
-  token++;
+async function renderGame(gameId) {
+  const my = ++token;
   battle = null;
   const g = gameById(gameId);
   if (!g) return renderGames();
+  if (!gameTrainerList(g).every(([sl, gen]) => typeof trainerResolved.get(`${sl}|${gen}`) === "string")) {
+    root.innerHTML = `${head(`${g.region} · Gen ${g.gen}`, g.name, 'data-bs-nav="games"')}<div class="bs-loading"><span class="bs-ball"></span><p>Loading trainers…</p></div>`;
+    await warmTrainers(gameTrainerList(g));
+    if (my !== token || !root) return;
+  }
   const groups = g.groups
     .map((gr, gi) => {
       const cards = gr.trainers
@@ -672,6 +737,8 @@ async function startBattle(setup) {
     over: false,
     lowWarned: false,
     pendingSwitch: null,
+    reviving: false,
+    bag: Object.fromEntries(BAG.map((b) => [b.id, b.count])),
   };
   renderField();
   const gen = trainerMode ? setup.game.gen : foes[0].p.generation;
@@ -810,7 +877,7 @@ function renderField() {
       <div class="bs-flash" aria-hidden="true"></div>
       <div class="bs-wipe" aria-hidden="true"></div>
     </div>
-    <div class="bs-panel">
+    <div class="bs-panel bs-p-text">
       <div class="bs-msg" aria-live="polite"></div>
       <div class="bs-moves"></div>
     </div>`;
@@ -833,46 +900,178 @@ function setMsg(text) {
   msg.textContent = text;
 }
 
+// Bottom panel layouts: "text" (message only), "cmd" (message + command
+// menu), "fight" (moves + move info), "party" and "confirm"
+function panelMode(mode) {
+  const panel = root?.querySelector(".bs-panel");
+  if (!panel) return;
+  panel.classList.remove("bs-p-text", "bs-p-cmd", "bs-p-fight", "bs-p-party", "bs-p-confirm", "bs-p-list", "bs-p-forced");
+  panel.classList.add(`bs-p-${mode}`);
+  if (mode !== "party") closePartyScreen();
+}
+
+// Bag: a few items per battle. Using one takes your turn.
+const ITEM_SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items";
+const BAG = [
+  { id: "potion", name: "Potion", count: 3, heal: 20, note: "Restores 20 HP." },
+  { id: "super-potion", name: "Super Potion", count: 2, heal: 60, note: "Restores 60 HP." },
+  { id: "hyper-potion", name: "Hyper Potion", count: 1, heal: 120, note: "Restores 120 HP." },
+  { id: "max-potion", name: "Max Potion", count: 1, heal: Infinity, note: "Fully restores HP." },
+  { id: "revive", name: "Revive", count: 1, revive: true, note: "Revives a fainted Pokémon with half its HP." },
+  { id: "x-attack", name: "X Attack", count: 1, atk: true, note: "Sharply raises Attack for this battle." },
+  { id: "x-speed", name: "X Speed", count: 1, spe: true, note: "Raises Speed for this battle." },
+];
+for (const it of BAG) new Image().src = `${ITEM_SPRITES}/${it.id}.png`;
+function itemUsable(it) {
+  if (!battle || (battle.bag[it.id] || 0) <= 0) return false;
+  const me = battle.me;
+  if (it.heal) return me.hp > 0 && me.hp < me.maxHp;
+  if (it.revive) return battle.mode === "trainer" && battle.mine.some((f) => f.hp <= 0);
+  if (it.atk) return me.atkMul < 4;
+  if (it.spe) return me.speMul < 4;
+  return false;
+}
+function itemInfo(i) {
+  const it = BAG[i];
+  const info = root?.querySelector(".bs-move-info");
+  if (!it || !info) return;
+  info.innerHTML = `<span class="bs-mi-row"><span>Left</span><b>×${battle.bag[it.id] || 0}</b></span><span class="cs-mi-note">${escapeHtml(it.note)}</span>`;
+}
+function showBag() {
+  if (!battle || battle.over || busy) return;
+  panelMode("list");
+  root.querySelector(".bs-moves").innerHTML = `<div class="bs-menu bs-bag-list" role="menu">${BAG.map(
+    (it, i) => `<button type="button" class="bs-opt bs-bag-opt" role="menuitem" data-bs-item="${it.id}" data-bs-ii="${i}" ${itemUsable(it) ? "" : "disabled"}>
+        <img src="${ITEM_SPRITES}/${it.id}.png" alt="" /><span>${escapeHtml(it.name)}</span><b>×${battle.bag[it.id] || 0}</b>
+      </button>`
+  ).join("")}</div>
+    <div class="bs-menu bs-move-side"><div class="bs-move-info"></div><button type="button" class="bs-opt bs-back-opt" data-bs-cancel>Back</button></div>`;
+  itemInfo(0);
+}
+function useBagItem(id) {
+  const it = BAG.find((b) => b.id === id);
+  if (!it || !itemUsable(it)) return;
+  if (it.revive) return showParty(false, "revive");
+  takeTurn({ item: id });
+}
+async function applyItem(id, target, my) {
+  const it = BAG.find((b) => b.id === id);
+  battle.bag[id] -= 1;
+  playSfx?.("heal");
+  await say(`You used ${it.name}!`, my, 300);
+  const me = battle.me;
+  if (it.heal) {
+    const from = me.hp;
+    me.hp = Math.min(me.maxHp, me.hp + it.heal);
+    await setHp(me, "me", from);
+    await say(`${me.name}'s HP was restored by ${me.hp - from} points.`, my, 500);
+  } else if (it.revive) {
+    const f = battle.mine[target];
+    f.hp = Math.max(1, Math.floor(f.maxHp / 2));
+    root.querySelector(".bs-hud-me .bs-balls")?.replaceWith(Object.assign(document.createElement("div"), { innerHTML: ballsHtml("me") }).firstElementChild || "");
+    await say(`${f.name} was revived!`, my, 500);
+  } else if (it.atk) {
+    me.atkMul = Math.min(4, me.atkMul * 1.5);
+    await say(`${me.name}'s Attack sharply rose!`, my, 500);
+  } else if (it.spe) {
+    me.speMul = Math.min(4, me.speMul + 0.5);
+    await say(`${me.name}'s Speed rose!`, my, 500);
+  }
+}
+
+// Command menu: FIGHT / BAG / POKéMON / RUN
 function showMoves() {
   if (!battle || battle.over) return;
   const box = root.querySelector(".bs-moves");
+  panelMode("cmd");
   setMsg(`What will ${battle.me.name} do?`);
-  const canSwitch = battle.mine.some((f, i) => i !== battle.mi && f.hp > 0);
-  box.innerHTML =
-    battle.me.moves
-      .map((m, i) => {
-        const eff = typeEffectiveness(m.type, battle.foe.types);
-        const hint = eff === 0 ? "No effect" : eff > 1 ? "Super effective" : eff < 1 ? "Not very effective" : "";
-        return `<button type="button" class="bs-move type-${m.type}" data-bs-move="${i}">
-        <span class="bs-move-name">${escapeHtml(m.name)}</span>
-        <span class="bs-move-meta">${typeIcon(m.type)} ${m.physical ? "Physical" : "Special"} · ${m.power}</span>
-        ${hint ? `<span class="bs-move-hint">${hint}</span>` : ""}
-      </button>`;
-      })
-      .join("") +
-    (battle.mode === "trainer"
-      ? `<button type="button" class="bs-action" data-bs-party ${canSwitch ? "" : "disabled"}><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Pokémon</button>`
-      : "");
+  const canSwitch = battle.mode === "trainer" && battle.mine.some((f, i) => i !== battle.mi && f.hp > 0);
+  box.innerHTML = `<div class="bs-menu bs-cmd" role="menu">
+      <button type="button" class="bs-opt" role="menuitem" data-bs-fight>Fight</button>
+      <button type="button" class="bs-opt" role="menuitem" data-bs-bag>Bag</button>
+      <button type="button" class="bs-opt" role="menuitem" data-bs-party ${canSwitch ? "" : "disabled"}>Pokémon</button>
+      <button type="button" class="bs-opt" role="menuitem" data-bs-run>Run</button>
+    </div>`;
+  box.querySelector("[data-bs-fight]")?.focus({ preventScroll: true });
 }
 
-// Party list: switch on your turn, or pick the next one after a faint
-function showParty(forced) {
+function moveInfo(i) {
+  const m = battle?.me.moves[i];
+  const info = root?.querySelector(".bs-move-info");
+  if (!m || !info) return;
+  const eff = typeEffectiveness(m.type, battle.foe.types);
+  const hint = eff === 0 ? "No effect" : eff > 1 ? "Super effective" : eff < 1 ? "Not very effective" : "Normal damage";
+  info.innerHTML = `
+    <span class="bs-mi-row"><span>Power</span><b>${m.power}</b></span>
+    <span class="bs-mi-row"><span>Type/</span><b class="bs-mi-type"><span class="bs-t type-${m.type}">${typeIcon(m.type)}</span>${cap(m.type)}</b></span>
+    <span class="bs-mi-row"><span>${m.physical ? "Physical" : "Special"}</span></span>
+    <span class="bs-mi-eff eff-${eff === 0 ? "none" : eff > 1 ? "super" : eff < 1 ? "weak" : "norm"}">${hint}</span>`;
+}
+
+// Move menu: four moves on the left, the selected move's details on the right
+function showFight() {
+  if (!battle || battle.over || busy) return;
   const box = root.querySelector(".bs-moves");
-  setMsg(forced ? "Choose your next Pokémon." : "Switch to which Pokémon?");
-  box.innerHTML = `<div class="bs-party-list">${battle.mine
-    .map((f, i) => {
-      const off = f.hp <= 0 || i === battle.mi;
-      const r = f.hp / f.maxHp;
-      return `<button type="button" class="bs-party-mon${f.hp <= 0 ? " fainted" : ""}${i === battle.mi ? " active" : ""}" data-bs-switch="${i}" ${off ? "disabled" : ""}>
-        <img src="${still(f.p.id)}" alt="" />
-        <span class="bs-pm-text">
-          <strong>${escapeHtml(f.name)}</strong>
-          <span class="bs-pm-hp"><i class="${hpClass(f)}" style="width:${r * 100}%"></i></span>
-          <span class="bs-pm-num">${f.hp <= 0 ? "Fainted" : `${f.hp}/${f.maxHp}`}</span>
-        </span>
-      </button>`;
-    })
-    .join("")}</div>${forced ? "" : `<button type="button" class="bs-action" data-bs-cancel><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Back</button>`}`;
+  panelMode("fight");
+  box.innerHTML = `<div class="bs-menu bs-fight-list" role="menu">${battle.me.moves
+    .map(
+      (m, i) => `<button type="button" class="bs-opt bs-move-opt" role="menuitem" data-bs-move="${i}" data-bs-mi="${i}">${escapeHtml(m.name)}</button>`
+    )
+    .join("")}</div>
+    <div class="bs-menu bs-move-side">
+      <div class="bs-move-info"></div>
+      <button type="button" class="bs-opt bs-back-opt" data-bs-cancel>Back</button>
+    </div>`;
+  moveInfo(0);
+  box.querySelector("[data-bs-move]")?.focus({ preventScroll: true });
+}
+
+// Running away (or forfeiting a trainer battle) asks first
+function showRunConfirm() {
+  if (!battle || busy) return;
+  const box = root.querySelector(".bs-moves");
+  panelMode("confirm");
+  setMsg(battle.mode === "trainer" ? "Forfeit the battle and leave?" : "Run away from the battle?");
+  box.innerHTML = `<div class="bs-menu bs-yesno" role="menu">
+      <button type="button" class="bs-opt" role="menuitem" data-bs-run-yes>Yes</button>
+      <button type="button" class="bs-opt" role="menuitem" data-bs-cancel>No</button>
+    </div>`;
+  box.querySelector("[data-bs-cancel]")?.focus({ preventScroll: true });
+}
+
+// Party screen: covers the field like the handheld games. Lead Pokémon in
+// the big box on the left, the rest in rows on the right.
+function partySlot(f, i, lead) {
+  const off = battle.reviving ? f.hp > 0 : f.hp <= 0 || i === battle.mi;
+  const r = Math.max(0, f.hp / f.maxHp);
+  return `<button type="button" class="bs-ps-slot${lead ? " lead" : ""}${f.hp <= 0 ? " fainted" : ""}${i === battle.mi ? " active" : ""}" data-bs-switch="${i}" ${off ? "disabled" : ""} aria-label="${escapeHtml(f.name)}, ${f.hp <= 0 ? "fainted" : `${f.hp} of ${f.maxHp} HP`}">
+      <span class="bs-ps-icon"><img src="${still(f.p.id)}" alt="" /></span>
+      <span class="bs-ps-name">${escapeHtml(f.name)}</span>
+      <span class="bs-ps-lv">Lv${f.level}</span>
+      <span class="bs-ps-hp"><span class="bs-ps-hptag">HP</span><span class="bs-ps-track"><i class="bs-hp-fill ${hpClass(f)}" style="width:${r * 100}%"></i></span></span>
+      <span class="bs-ps-num">${f.hp}/${f.maxHp}</span>
+    </button>`;
+}
+function closePartyScreen() {
+  root?.querySelector(".bs-party-screen")?.remove();
+}
+function showParty(forced, purpose) {
+  battle.reviving = purpose === "revive";
+  const box = root.querySelector(".bs-moves");
+  const field = root.querySelector(".bs-field");
+  closePartyScreen();
+  const lead = battle.mi;
+  const rest = battle.mine.map((f, i) => i).filter((i) => i !== lead);
+  const screen = document.createElement("div");
+  screen.className = "bs-party-screen";
+  screen.innerHTML = `<div class="bs-ps-lead">${partySlot(battle.mine[lead], lead, true)}</div>
+    <div class="bs-ps-list">${rest.map((i) => partySlot(battle.mine[i], i, false)).join("")}${Array.from({ length: Math.max(0, 5 - rest.length) }, () => `<span class="bs-ps-slot empty"></span>`).join("")}</div>`;
+  field.appendChild(screen);
+  panelMode("party");
+  root.querySelector(".bs-panel")?.classList.toggle("bs-p-forced", !!forced);
+  setMsg(forced ? "Choose your next Pokémon." : battle.reviving ? "Use Revive on which Pokémon?" : "Choose a Pokémon to switch in.");
+  box.innerHTML = forced ? "" : `<div class="bs-menu bs-yesno" role="menu"><button type="button" class="bs-opt" role="menuitem" data-bs-cancel>Cancel</button></div>`;
+  screen.querySelector(".bs-ps-slot:not(:disabled):not(.empty)")?.focus({ preventScroll: true });
 }
 
 // Text box that types itself out like the games, with a ▼ when finished
@@ -1205,7 +1404,18 @@ async function takeTurn(action) {
   busy = true;
   const my = token;
   root.querySelector(".bs-moves").innerHTML = "";
+  panelMode("text");
   const foeMove = pickFoeMove();
+
+  if (action.item) {
+    await applyItem(action.item, action.target, my);
+    if (my !== token) return;
+    await useMove(battle.foe, battle.me, foeMove, "foe", my);
+    if (my !== token) return;
+    if (battle.me.hp <= 0 && (await handleFaint("me", my))) return;
+    if (battle.foe.hp <= 0 && (await handleFaint("foe", my))) return;
+    return endTurn(my);
+  }
 
   if (action.switchTo != null) {
     await switchMine(action.switchTo, my);
@@ -1284,6 +1494,8 @@ function chooseNext() {
   return new Promise((resolve) => {
     battle.pendingSwitch = (i) => {
       battle.pendingSwitch = null;
+      root.querySelector(".bs-moves").innerHTML = "";
+      panelMode("text");
       resolve(i);
     };
     showParty(true);
@@ -1322,6 +1534,7 @@ async function handleFaint(side, my) {
     const i = await chooseNext();
     if (my !== token || i == null) return true;
     root.querySelector(".bs-moves").innerHTML = "";
+  panelMode("text");
     battle.mi = i;
     battle.me = battle.mine[i];
     battle.lowWarned = false;
@@ -1353,6 +1566,7 @@ async function endBattle(won, my) {
     line = won ? `${escapeHtml(battle.me.name)} beat ${escapeHtml(battle.foe.name)} with ${battle.me.hp} HP left.` : `${escapeHtml(battle.foe.name)} was too strong this time.`;
   }
   const back = t ? `game:${battle.game.id}` : "quick";
+  panelMode("text");
   panel.innerHTML = `
     <div class="bs-result ${won ? "win" : "lose"}">
       <strong>${title}</strong>
@@ -1405,14 +1619,27 @@ function onClick(e) {
   if (sw && battle && !sw.disabled) {
     const i = Number(sw.dataset.bsSwitch);
     if (battle.pendingSwitch) return battle.pendingSwitch(i);
+    if (battle.reviving) {
+      battle.reviving = false;
+      return takeTurn({ item: "revive", target: i });
+    }
     return takeTurn({ switchTo: i });
   }
   const move = t.closest("[data-bs-move]");
   if (move) return takeTurn({ move: Number(move.dataset.bsMove) });
   if (t.closest("[data-bs-party]") && battle && !busy) return showParty(false);
-  if (t.closest("[data-bs-cancel]") && battle && !busy) return showMoves();
+  if (t.closest("[data-bs-cancel]") && battle && !busy) {
+    battle.reviving = false;
+    return showMoves();
+  }
+  if (t.closest("[data-bs-bag]") && battle && !busy) return showBag();
+  const itemBtn = t.closest("[data-bs-item]");
+  if (itemBtn && battle && !busy && !itemBtn.disabled) return useBagItem(itemBtn.dataset.bsItem);
   if (t.closest("[data-bs-rematch]") && battle) return startBattle(battle.setup);
-  if (t.closest("[data-bs-leave]")) return leaveBattle();
+  if (t.closest("[data-bs-fight]") && battle && !busy) return showFight();
+  if (t.closest("[data-bs-run]") && battle && !busy) return showRunConfirm();
+  if (t.closest("[data-bs-run-yes]")) return leaveBattle();
+  if (t.closest("[data-bs-leave]")) return battle && !battle.over && !busy ? showRunConfirm() : battle && !battle.over ? undefined : leaveBattle();
   const tr = t.closest("[data-bs-trainer]");
   if (tr) {
     const [g, gi, ti] = tr.dataset.bsTrainer.split("|");
@@ -1454,7 +1681,16 @@ export function mountBattle(container, options = {}) {
   opts = options;
   root = document.createElement("div");
   root.className = "bs-root";
+  detachKeys = attachBattleKeys(root, { back: () => root?.querySelector(".bs-panel [data-bs-cancel]") });
   root.addEventListener("click", onClick);
+  const onMoveHover = (e) => {
+    const mi = e.target.closest?.("[data-bs-mi]");
+    if (mi) moveInfo(Number(mi.dataset.bsMi));
+    const ii = e.target.closest?.("[data-bs-ii]");
+    if (ii) itemInfo(Number(ii.dataset.bsIi));
+  };
+  root.addEventListener("mouseover", onMoveHover);
+  root.addEventListener("focusin", onMoveHover);
   root.addEventListener("change", (e) => {
     if (e.target.matches("[data-bs-ownlv]")) ownLevels = e.target.checked;
   });

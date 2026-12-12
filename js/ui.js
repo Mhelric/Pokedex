@@ -10,6 +10,7 @@ import {
   buildSpriteFallbacks,
   toShowdownSpriteSlug,
   formatGameTerm,
+  directoryIdByName,
 } from "./api.js";
 import { getTeam, getTeamIds } from "./team.js";
 import { buildSummary } from "./team-builds.js";
@@ -201,24 +202,32 @@ export function renderFavoritesGrid(pokemonList, containerElement) {
     .join("");
 }
 
-function getArtworkForEvoNode(evoNode) {
-  if (evoNode.customImage) return fixSpriteUrl(evoNode.customImage);
-
+// Evolution trees use pixel sprites. A form's own id (from its custom
+// image, e.g. an Alolan form) wins over the species id.
+const PIXEL_SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
+function idFromUrl(url) {
+  const m = String(url || "").match(/\/(\d+)\.(?:png|gif)(?:$|\?)/);
+  return m ? m[1] : null;
+}
+function evoNodeId(evoNode) {
+  const fromImage = idFromUrl(evoNode.customImage);
+  if (fromImage) return fromImage;
   const idParts = (evoNode.speciesUrl || "").split("/").filter(Boolean);
-  const numericId = idParts.length > 0 ? idParts[idParts.length - 1] : null;
-
-  if (numericId && !isNaN(Number(numericId))) {
-    return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${numericId}.png`;
-  }
-  const slug = toShowdownSpriteSlug(evoNode.speciesName);
-  return `https://play.pokemonshowdown.com/sprites/dex/${slug}.png`;
+  const last = idParts[idParts.length - 1];
+  return last && !isNaN(Number(last)) ? last : null;
+}
+function getArtworkForEvoNode(evoNode) {
+  const id = evoNodeId(evoNode);
+  if (id) return `${PIXEL_SPRITES}/${id}.png`;
+  return `https://play.pokemonshowdown.com/sprites/gen5/${toShowdownSpriteSlug(evoNode.speciesName)}.png`;
 }
 
 function getEvoNodeFallbacks(evoNode) {
-  const idParts = (evoNode.speciesUrl || "").split("/").filter(Boolean);
-  const numericId = idParts.length > 0 && !isNaN(Number(idParts[idParts.length - 1])) ? idParts[idParts.length - 1] : null;
-  const chain = buildSpriteFallbacks(numericId, "artwork", evoNode.speciesName);
-  return evoNode.customImage ? `${fixSpriteUrl(evoNode.customImage)}|${chain}` : chain;
+  const id = evoNodeId(evoNode);
+  const pixel = buildSpriteFallbacks(id, "pixel", evoNode.speciesName);
+  const art = buildSpriteFallbacks(id, "artwork", evoNode.speciesName);
+  const list = [...pixel.split("|"), evoNode.customImage ? fixSpriteUrl(evoNode.customImage) : "", ...art.split("|")].filter(Boolean);
+  return [...new Set(list)].join("|");
 }
 
 function renderBattleFormsRow(battleForms, currentRawName) {
@@ -262,26 +271,26 @@ function renderBattleFormsRow(battleForms, currentRawName) {
   `;
 }
 
+function formId(form) {
+  return (form.id && !isNaN(Number(form.id)) ? form.id : null) || idFromUrl(form.image || form.customImage) || directoryIdByName(form.name);
+}
 function getBattleFormImageSrc(form) {
-  if (form.image || form.customImage) {
-    return fixSpriteUrl(form.image || form.customImage);
-  }
-
-  if (form.id && !isNaN(Number(form.id))) {
-    return `https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon/other/official-artwork/${form.id}.png`;
-  }
-
-  const slug = toShowdownSpriteSlug(form.name);
-  return `https://play.pokemonshowdown.com/sprites/dex/${slug}.png`;
+  const id = formId(form);
+  if (id) return `${PIXEL_SPRITES}/${id}.png`;
+  return `https://play.pokemonshowdown.com/sprites/gen5/${toShowdownSpriteSlug(form.name)}.png`;
 }
 
 function getBattleFormFallbacks(form, primaryImg) {
   const formSlug = toShowdownSpriteSlug(form.name);
   const baseName = form.baseSpecies || form.name.split("-")[0];
   const baseSlug = toShowdownSpriteSlug(baseName);
-  const idFallbacks = form.id && !isNaN(Number(form.id)) ? buildSpriteFallbacks(form.id, "artwork", form.name) : "";
+  const fid = formId(form);
+  const idFallbacks = fid ? buildSpriteFallbacks(fid, "artwork", form.name) : "";
   const list = [
     primaryImg,
+    fid ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${fid}.png` : "",
+    formSlug ? `https://play.pokemonshowdown.com/sprites/gen5/${formSlug}.png` : "",
+    form.image || form.customImage ? fixSpriteUrl(form.image || form.customImage) : "",
     ...idFallbacks.split("|").filter(Boolean),
     formSlug ? `https://play.pokemonshowdown.com/sprites/dex/${formSlug}.png` : "",
     formSlug ? `https://play.pokemonshowdown.com/sprites/ani/${formSlug}.gif` : "",
@@ -898,7 +907,8 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
     containerElement.innerHTML = `
       <div class="team-empty-state">
         <p class="empty-title">Your team is empty</p>
-        <p class="empty-subtitle">Tap <strong>+ Add to Team</strong> on any Pokémon card to build your roster.</p>
+        <p class="empty-subtitle">Search any Pokémon and add it right here.</p>
+        <button type="button" class="btn-primary ta-empty-add" data-team-add><i class="fa-solid fa-plus" aria-hidden="true"></i> Add Pokémon</button>
       </div>
     `;
     return;
@@ -931,10 +941,10 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
 
   const emptyCount = Math.max(0, 6 - teamList.length);
   const emptySlotsHtml = Array.from({ length: emptyCount }, () => `
-      <div class="team-card team-slot-empty" aria-hidden="true">
+      <button type="button" class="team-card team-slot-empty" data-team-add aria-label="Add Pokémon">
         <div class="team-empty-pokeball"></div>
-        <span class="team-empty-slot-label">Empty Slot</span>
-      </div>
+        <span class="team-empty-slot-label"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add Pokémon</span>
+      </button>
     `).join("");
 
   const teamCardsHtml = filledCardsHtml + emptySlotsHtml;
@@ -949,4 +959,45 @@ export function renderTeamGrid(teamList, containerElement, countElement) {
 
 export function renderError(message, containerElement) {
   containerElement.innerHTML = `<p class="error-message">${svgIcon("error", "icon-error")} <span>${escapeHtml(message)}</span></p>`;
+}
+
+// Evolution tree: shrink a wide tree to fit the screen; tap to toggle full size.
+function fitEvoTree(box) {
+  if (!box || box.classList.contains("evo-zoomed")) return;
+  const kids = [...box.children];
+  if (!kids.length) return;
+  kids.forEach((k) => (k.style.zoom = ""));
+  const avail = box.clientWidth;
+  const bb = box.getBoundingClientRect();
+  let lo = bb.left, hi = bb.left + avail;
+  box.querySelectorAll(".evo-trigger-pill, .battle-trigger-pill, .evo-node, .battle-form-tag, .evo-connector-badge").forEach((e) => {
+    const r = e.getBoundingClientRect();
+    if (r.width) { lo = Math.min(lo, r.left); hi = Math.max(hi, r.right); }
+  });
+  const need = Math.max(hi - lo, ...kids.map((k) => k.scrollWidth)) + 20;
+  const fits = need <= avail + 1;
+  box.classList.toggle("evo-fit", !fits);
+  if (!fits) kids.forEach((k) => (k.style.zoom = String(Math.max(0.35, avail / need))));
+  let hint = box.parentElement?.querySelector(".evo-zoom-hint");
+  if (!fits && !hint) {
+    hint = document.createElement("span");
+    hint.className = "evo-zoom-hint";
+    box.after(hint);
+  }
+  if (hint) { hint.hidden = fits; hint.textContent = "Tap the tree to zoom"; }
+}
+if (typeof document !== "undefined") {
+  let raf = 0;
+  const refit = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => fitEvoTree(document.getElementById("modal-evo-tree"))); };
+  new MutationObserver(refit).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener("resize", refit);
+  document.addEventListener("load", (e) => { if (e.target.closest?.("#modal-evo-tree")) refit(); }, true);
+  document.addEventListener("click", (e) => {
+    const box = e.target.closest?.("#modal-evo-tree.evo-fit");
+    if (!box || e.target.closest(".evo-node")) return;
+    const zoomed = box.classList.toggle("evo-zoomed");
+    if (zoomed) [...box.children].forEach((k) => (k.style.zoom = "")); else fitEvoTree(box);
+    const hint = box.parentElement?.querySelector(".evo-zoom-hint");
+    if (hint) hint.textContent = zoomed ? "Tap the tree to fit the screen" : "Tap the tree to zoom";
+  });
 }

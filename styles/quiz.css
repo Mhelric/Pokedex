@@ -618,3 +618,24 @@
   .qh-choices { grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
   .qh-choice-text small { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 }
+
+/* Retro (Game Boy) theme: four-shade green palette for every game screen */
+[data-theme="retro-gb"] .quiz-hub-overlay {
+  --qh-bg: #9bbc0f;
+  --qh-surface: #8bac0f;
+  --qh-line: #306230;
+  --qh-ink: #0f380f;
+  --qh-muted: #306230;
+  --qh-accent: #0f380f;
+  --qh-accent-ink: #9bbc0f;
+  --qh-good: #0f380f;
+  --qh-bad: #306230;
+}
+[data-theme="retro-gb"] .quiz-hub-card,
+[data-theme="retro-gb"] #game-modal .modal-card {
+  background-color: #9bbc0f !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' shape-rendering='crispEdges' fill='none' stroke='%238bac0f' stroke-width='3'%3E%3Ccircle cx='18' cy='18' r='10'/%3E%3Cpath d='M8 18h20'/%3E%3Crect x='51' y='51' width='4' height='4' fill='%238bac0f' stroke='none'/%3E%3C/svg%3E") !important;
+  background-size: 72px 72px !important;
+}
+[data-theme="retro-gb"] .music-toggle { background: #8bac0f; border: 2px solid #0f380f; color: #0f380f; box-shadow: none; }
+[data-theme="retro-gb"] .music-toggle.muted { color: #306230; }

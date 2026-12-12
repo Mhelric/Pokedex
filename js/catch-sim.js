@@ -11,6 +11,8 @@
 // prebuilt in data/catch-rates.json (scripts/build-catch-rates.py).
 // ==========================================
 
+import { backMirror } from "./battle-sim.js";
+import { attachBattleKeys } from "./battle-keys.js";
 import { fetchPokemonSummary, fetchFullPokedexDirectory, normalizeSearchString, MAX_POKEMON_ID } from "./api.js";
 import { getTeamIds } from "./team.js";
 import { getCaughtCount, isPokemonCaught, setPokemonCaught } from "./storage.js";
@@ -145,6 +147,7 @@ function roll(o) {
 
 // ---------- state ----------
 let root = null;
+let detachKeys = null;
 let token = 0;
 let directory = null;
 let pickQuery = "";
@@ -440,7 +443,7 @@ function updateSetupPreview() {
 // ---------- encounter ----------
 function spriteHtml(id, kind) {
   const url = kind === "back" ? `${SPRITES}/back/${id}.png` : `${SPRITES}/${setup.shiny ? "shiny/" : ""}${id}.png`;
-  const fallback = `${SPRITES}/${id}.png`;
+  const fallback = kind === "back" ? `${backMirror(id)}|${SPRITES}/${id}.png` : `${SPRITES}/${id}.png`;
   return `<span class="bs-body"><img class="bs-mon bs-mon-${kind === "back" ? "me" : "foe"}" src="${url}" data-fallbacks="${fallback}" alt="" decoding="async" draggable="false" crossorigin="anonymous" /></span>`;
 }
 
@@ -551,7 +554,7 @@ async function startEncounter() {
   };
   root.innerHTML = `
     <header class="qh-head bs-head">
-      <button type="button" class="qh-back" data-cs-nav="setup" aria-label="Leave encounter"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+      <button type="button" class="qh-back" data-cs-leave aria-label="Leave encounter"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
       <div><span class="qh-kicker">Catching Sim</span><h2 class="qh-title">Wild ${escapeHtml(enc.name)}</h2></div>
     </header>
     <div class="bs-field cs-field cs-${setup.place} cs-${setup.time}">
@@ -566,7 +569,7 @@ async function startEncounter() {
       <div class="bs-fx" aria-hidden="true"></div>
       <div class="bs-flash" aria-hidden="true"></div>
     </div>
-    <div class="bs-panel">
+    <div class="bs-panel bs-p-text">
       <div class="bs-msg" aria-live="polite"></div>
       <div class="bs-moves"></div>
     </div>`;
@@ -602,13 +605,36 @@ function setMsg(text) {
   msg.textContent = text;
 }
 
+function panelMode(mode) {
+  const panel = root?.querySelector(".bs-panel");
+  if (!panel) return;
+  panel.classList.remove("bs-p-text", "bs-p-cmd", "bs-p-fight", "bs-p-list", "bs-p-confirm");
+  panel.classList.add(`bs-p-${mode}`);
+}
+
 function showActions() {
   if (!enc || enc.over) return;
+  panelMode("cmd");
   setMsg(`What will you do?`);
-  root.querySelector(".bs-moves").innerHTML = `
-    <button type="button" class="bs-move cs-act cs-act-ball" data-cs-menu="balls"><span class="bs-move-name">${ballImg("poke-ball", "cs-act-ico")} Throw a ball</span><span class="bs-move-meta">${BALLS.length} kinds of ball</span></button>
-    <button type="button" class="bs-move cs-act cs-act-move" data-cs-menu="moves"><span class="bs-move-name"><i class="fa-solid fa-hand-fist" aria-hidden="true"></i> Weaken it</span><span class="bs-move-meta">Lower HP or give a status</span></button>
-    <button type="button" class="bs-action" data-cs-nav="setup"><i class="fa-solid fa-person-running" aria-hidden="true"></i> Run</button>`;
+  root.querySelector(".bs-moves").innerHTML = `<div class="bs-menu bs-cmd" role="menu">
+      <button type="button" class="bs-opt" role="menuitem" data-cs-menu="balls">Ball</button>
+      <button type="button" class="bs-opt" role="menuitem" data-cs-menu="moves">Weaken</button>
+      <span></span>
+      <button type="button" class="bs-opt" role="menuitem" data-cs-run>Run</button>
+    </div>`;
+  root.querySelector("[data-cs-menu=balls]")?.focus({ preventScroll: true });
+}
+
+// Leaving the encounter asks first
+function showRunConfirm() {
+  if (!enc || enc.over || busy) return;
+  panelMode("confirm");
+  setMsg("Run away from the encounter?");
+  root.querySelector(".bs-moves").innerHTML = `<div class="bs-menu bs-yesno" role="menu">
+      <button type="button" class="bs-opt" role="menuitem" data-cs-nav="setup">Yes</button>
+      <button type="button" class="bs-opt" role="menuitem" data-cs-menu="main">No</button>
+    </div>`;
+  root.querySelector("[data-cs-menu=main]")?.focus({ preventScroll: true });
 }
 
 function showBalls() {
@@ -622,8 +648,9 @@ function showBalls() {
       ${setup.showOdds ? `<b class="cs-ball-pct">${pct(o.p)}</b>` : `<small class="cs-ball-note">${escapeHtml(b.note)}</small>`}
     </button>`;
   }).join("");
-  setMsg(setup.showOdds ? "Pick a ball. The number is its chance to catch right now." : "Pick a ball.");
-  root.querySelector(".bs-moves").innerHTML = `<div class="cs-balls">${items}</div><button type="button" class="bs-action" data-cs-menu="main"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Back</button>`;
+  panelMode("list");
+  root.querySelector(".bs-moves").innerHTML = `<div class="bs-menu cs-ball-menu"><div class="cs-balls">${items}</div></div>
+    <div class="bs-menu bs-move-side"><div class="bs-move-info">${setup.showOdds ? "Catch chance right now" : "Pick a ball"}</div><button type="button" class="bs-opt bs-back-opt" data-cs-menu="main">Back</button></div>`;
 }
 
 // Your moves: no Pokémon is ever knocked out by False Swipe; the strong hit
@@ -646,15 +673,21 @@ function immune(move) {
   return false;
 }
 function showMoves() {
-  setMsg("Pick a move.");
-  root.querySelector(".bs-moves").innerHTML =
-    MOVES.map((m) => {
+  panelMode("fight");
+  root.querySelector(".bs-moves").innerHTML = `<div class="bs-menu bs-fight-list cs-move-list" role="menu">${MOVES.map((m, i) => {
       const blocked = m.status && enc.status !== "none";
-      return `<button type="button" class="bs-move type-${m.type}" data-cs-move="${m.id}"${blocked ? " disabled" : ""}>
-        <span class="bs-move-name">${escapeHtml(m.name)}</span>
-        <span class="bs-move-meta">${typeIcon(m.type)} ${escapeHtml(blocked ? "Already has a status" : m.note)}</span>
-      </button>`;
-    }).join("") + `<button type="button" class="bs-action" data-cs-menu="main"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Back</button>`;
+      return `<button type="button" class="bs-opt bs-move-opt" role="menuitem" data-cs-move="${m.id}" data-cs-mi="${i}"${blocked ? " disabled" : ""}>${escapeHtml(m.name)}</button>`;
+    }).join("")}</div>
+    <div class="bs-menu bs-move-side"><div class="bs-move-info"></div><button type="button" class="bs-opt bs-back-opt" data-cs-menu="main">Back</button></div>`;
+  moveNote(0);
+}
+function moveNote(i) {
+  const m = MOVES[i];
+  const info = root?.querySelector(".bs-move-info");
+  if (!m || !info || !enc) return;
+  const blocked = m.status && enc.status !== "none";
+  info.innerHTML = `<span class="bs-mi-row"><span>Type/</span><b class="bs-mi-type"><span class="bs-t type-${m.type}">${typeIcon(m.type)}</span>${cap(m.type)}</b></span>
+    <span class="cs-mi-note">${escapeHtml(blocked ? "Already has a status" : immune(m) ? "It won't work on this Pokémon" : m.note)}</span>`;
 }
 
 function setHp(from) {
@@ -695,6 +728,7 @@ async function useMove(id) {
   const my = token;
   const m = MOVES.find((x) => x.id === id);
   root.querySelector(".bs-moves").innerHTML = "";
+  panelMode("text");
   await say(`${enc.myName} used ${m.name}!`, my, 260);
   if (my !== token) return;
   anim(root.querySelector(".bs-side-me .bs-body"), "bs-lunge-me");
@@ -778,6 +812,7 @@ async function throwBall(id) {
   enc.used[id] = (enc.used[id] || 0) + 1;
   refreshHuds();
   root.querySelector(".bs-moves").innerHTML = "";
+  panelMode("text");
   await say(`You threw a ${ball.name}!`, my, 120);
   if (my !== token) return;
 
@@ -787,29 +822,76 @@ async function throwBall(id) {
   const img = body?.querySelector("img");
   const fr = field.getBoundingClientRect();
   const r = img.getBoundingClientRect();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Where the ball opens: just above the Pokémon's middle; where it lands:
+  // on the platform under its feet
   const x1 = r.left - fr.left + r.width / 2;
-  const y1 = r.top - fr.top + r.height * 0.45;
+  const y1 = r.top - fr.top + r.height * 0.35;
   const wrap = root.querySelector(".bs-side-foe .bs-mon-wrap").getBoundingClientRect();
-  const yFloor = wrap.top - fr.top - 12;
+  const yFloor = wrap.top - fr.top - 4;
+  const x0 = fr.width * 0.12;
+  const y0 = fr.height * 0.95;
   const el = document.createElement("img");
-  el.className = "cs-throw";
+  el.className = "cs-ball-fx";
   el.src = `${ITEMS}/${id}.png`;
   el.alt = "";
-  el.style.cssText = `--x0:${-20}px;--y0:${fr.height * 0.85}px;--x1:${x1}px;--y1:${y1}px`;
   fx.appendChild(el);
+  const at = (x, y, rot = 0, sx = 1, sy = 1) => `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${sx}, ${sy})`;
+
+  // 1. A true arc: x moves evenly, y follows a parabola, the ball spins
+  const arcH = Math.max(90, (y0 - y1) * 0.55 + 60);
+  const frames = [];
+  for (let i = 0; i <= 24; i++) {
+    const t = i / 24;
+    const x = x0 + (x1 - x0) * t;
+    const y = y0 + (y1 - y0) * t - arcH * 4 * t * (1 - t);
+    frames.push({ transform: at(x, y, -720 * t, 1 - 0.25 * t, 1 - 0.25 * t) });
+  }
   playSfx("ballThrow");
-  await wait(560);
+  await el.animate(frames, { duration: reduce ? 1 : 620, easing: "linear", fill: "forwards" }).finished.catch(() => {});
   if (my !== token) return;
-  // Pokémon is pulled into the ball
+
+  // 2. It bounces off the Pokémon, pops open and pulls it in
+  await el.animate(
+    [{ transform: at(x1, y1, 0, 0.75, 0.75) }, { transform: at(x1, y1 - 26, 0, 0.75, 0.75) }],
+    { duration: reduce ? 1 : 180, easing: "cubic-bezier(0.2, 0.8, 0.4, 1)", fill: "forwards" }
+  ).finished.catch(() => {});
+  if (my !== token) return;
   playSfx("ballPop");
   flash("#fff");
+  const ir = img.getBoundingClientRect();
+  body.style.transformOrigin = `${x1 - (ir.left - fr.left)}px ${y1 - 26 - (ir.top - fr.top)}px`;
   body.classList.add("cs-absorb");
-  await wait(380);
-  el.classList.remove("cs-throw");
-  el.classList.add("cs-rest");
-  el.style.cssText = `left:${x1}px;top:${yFloor}px`;
-  el.classList.add("cs-drop");
-  await wait(420);
+  el.classList.add("cs-open");
+  await wait(reduce ? 0 : 420);
+  el.classList.remove("cs-open");
+  if (my !== token) return;
+
+  // 3. It falls to the ground and settles with two small bounces
+  const fall = [
+    { transform: at(x1, y1 - 26, 0, 0.75, 0.75), easing: "cubic-bezier(0.55, 0, 1, 0.45)" },
+    { transform: at(x1, yFloor, 0, 0.82, 0.68), offset: 0.5, easing: "cubic-bezier(0, 0.55, 0.45, 1)" },
+    { transform: at(x1, yFloor - 18, 0, 0.75, 0.75), offset: 0.68, easing: "cubic-bezier(0.55, 0, 1, 0.45)" },
+    { transform: at(x1, yFloor, 0, 0.8, 0.7), offset: 0.84, easing: "cubic-bezier(0, 0.55, 0.45, 1)" },
+    { transform: at(x1, yFloor - 5, 0, 0.75, 0.75), offset: 0.92 },
+    { transform: at(x1, yFloor, 0, 0.75, 0.75) },
+  ];
+  await el.animate(fall, { duration: reduce ? 1 : 620, fill: "forwards" }).finished.catch(() => {});
+  if (my !== token) return;
+  el.getAnimations().forEach((a) => a.commitStyles?.() ?? null);
+  el.getAnimations().forEach((a) => a.cancel());
+  el.style.transform = at(x1, yFloor, 0, 0.75, 0.75);
+  const shake = (dir) =>
+    el.animate(
+      [
+        { transform: at(x1, yFloor, 0, 0.75, 0.75) },
+        { transform: at(x1 - 4 * dir, yFloor, -24 * dir, 0.75, 0.75), offset: 0.25 },
+        { transform: at(x1 + 3 * dir, yFloor, 18 * dir, 0.75, 0.75), offset: 0.55 },
+        { transform: at(x1 - 1 * dir, yFloor, -6 * dir, 0.75, 0.75), offset: 0.8 },
+        { transform: at(x1, yFloor, 0, 0.75, 0.75) },
+      ],
+      { duration: reduce ? 1 : 480, easing: "ease-in-out" }
+    ).finished.catch(() => {});
   if (result.crit) {
     flash("#fde68a");
     await say("Critical capture!", my, 300);
@@ -817,10 +899,10 @@ async function throwBall(id) {
   // Shakes
   for (let i = 0; i < result.shakes; i++) {
     if (my !== token) return;
-    await wait(380);
-    anim(el, "cs-shake");
+    await wait(i === 0 ? 420 : 560);
+    if (my !== token) return;
     playSfx("tick");
-    await wait(520);
+    await shake(i % 2 ? -1 : 1);
   }
   if (my !== token) return;
   if (result.caught) {
@@ -830,7 +912,7 @@ async function throwBall(id) {
     for (let i = 0; i < 6; i++) {
       const s = document.createElement("i");
       s.className = "cs-star";
-      s.style.cssText = `left:${x1}px;top:${yFloor}px;--dx:${Math.cos((i / 6) * Math.PI * 2) * 46}px;--dy:${Math.sin((i / 6) * Math.PI * 2) * 30 - 18}px`;
+      s.style.cssText = `left:${x1}px;top:${yFloor - 6}px;--dx:${Math.cos((i / 6) * Math.PI * 2) * 46}px;--dy:${Math.sin((i / 6) * Math.PI * 2) * 30 - 18}px`;
       fx.appendChild(s);
     }
     playMusic("victory");
@@ -842,6 +924,7 @@ async function throwBall(id) {
   playSfx("ballPop");
   flash("#fff");
   body.classList.remove("cs-absorb");
+  body.style.transformOrigin = "";
   anim(body, "bs-sendout");
   await say(BREAK_LINES[result.shakes], my);
   if (my !== token) return;
@@ -858,6 +941,7 @@ function finish(caught, end, ballId) {
     .map(([b, n]) => `${ballImg(b, "cs-used-ball")}×${n}`)
     .join(" ");
   const inDex = isPokemonCaught(enc.id);
+  panelMode("text");
   root.querySelector(".bs-moves").innerHTML = `
     <div class="bs-result ${caught ? "win" : "lose"}" style="grid-column:1/-1">
       <strong>${caught ? `Caught ${escapeHtml(enc.name)}!` : end === "Fled" ? "It got away" : "It fainted"}</strong>
@@ -882,6 +966,7 @@ function nav(where) {
 
 function onClick(e) {
   const t = e.target;
+  if (t.closest("[data-cs-leave]")) return enc && !enc.over ? (busy ? undefined : showRunConfirm()) : nav("setup");
   const n = t.closest("[data-cs-nav]");
   if (n) return nav(n.dataset.csNav);
   const pick = t.closest("[data-cs-pick]");
@@ -901,6 +986,7 @@ function onClick(e) {
   }
   if (t.closest("[data-cs-start]")) return setup.p && startEncounter();
   if (busy) return;
+  if (t.closest("[data-cs-run]")) return showRunConfirm();
   const menu = t.closest("[data-cs-menu]");
   if (menu) {
     const m = menu.dataset.csMenu;
@@ -943,7 +1029,9 @@ function onChange(e) {
 }
 
 export function stopCatch() {
-  if (root) stopMusic();
+
+  detachKeys?.();
+  detachKeys = null;  if (root) stopMusic();
   token++;
   busy = false;
   enc = null;
@@ -956,7 +1044,14 @@ export function mountCatch(container) {
   stopCatch();
   root = document.createElement("div");
   root.className = "bs-root cs-root";
+  detachKeys = attachBattleKeys(root, { back: () => root?.querySelector('.bs-panel [data-cs-menu="main"]') });
   root.addEventListener("click", onClick);
+  const onMoveHover = (e) => {
+    const mi = e.target.closest?.("[data-cs-mi]");
+    if (mi) moveNote(Number(mi.dataset.csMi));
+  };
+  root.addEventListener("mouseover", onMoveHover);
+  root.addEventListener("focusin", onMoveHover);
   root.addEventListener("input", onInput);
   root.addEventListener("change", onChange);
   container.innerHTML = "";

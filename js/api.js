@@ -712,8 +712,9 @@ export const BATTLE_FORMS_REGISTRY = {
     { name: "greninja-mega", displayName: "Mega Greninja", trigger: "Greninjite", id: "greninja-mega", baseSpecies: "greninja" }
   ],
   pyroar: [{ name: "pyroar-mega", displayName: "Mega Pyroar", trigger: "Pyroarite", id: "pyroar-mega", baseSpecies: "pyroar" }],
-  floette: [{ name: "floette-eternal-mega", displayName: "Mega Floette (Eternal)", trigger: "Floettite", id: "floette-eternal-mega", baseSpecies: "floette" }],
-  meowstic: [{ name: "meowstic-mega", displayName: "Mega Meowstic", trigger: "Meowsticite", id: "meowstic-mega", baseSpecies: "meowstic" }],
+  floette: [{ name: "floette-mega", displayName: "Mega Floette", trigger: "Floettite", id: 10296, baseSpecies: "floette" }],
+  "meowstic-male": [{ name: "meowstic-male-mega", displayName: "Mega Meowstic", trigger: "Meowsticite", id: 10314, baseSpecies: "meowstic" }],
+  "meowstic-female": [{ name: "meowstic-female-mega", displayName: "Mega Meowstic", trigger: "Meowsticite", id: 10326, baseSpecies: "meowstic" }],
   malamar: [{ name: "malamar-mega", displayName: "Mega Malamar", trigger: "Malamarite", id: "malamar-mega", baseSpecies: "malamar" }],
   barbaracle: [{ name: "barbaracle-mega", displayName: "Mega Barbaracle", trigger: "Barbaracite", id: "barbaracle-mega", baseSpecies: "barbaracle" }],
   dragalge: [{ name: "dragalge-mega", displayName: "Mega Dragalge", trigger: "Dragalgite", id: "dragalge-mega", baseSpecies: "dragalge" }],
@@ -1005,7 +1006,13 @@ export function buildCompleteEvolutionTree(rawName, baseParsedChain) {
     const cleanKey = node.speciesName.toLowerCase();
 
     // Attach battle forms (Megas, Primals, Ash-Greninja)
-    node.battleForms = BATTLE_FORMS_REGISTRY[cleanKey] || [];
+    // Newer forms (e.g. Legends Z-A Megas) carry no id in the registry: take it
+    // from the Pokédex directory so their pixel sprite can be used
+    node.battleForms = (BATTLE_FORMS_REGISTRY[cleanKey] || []).map((form) => {
+      if (form.id) return form;
+      const hit = Array.isArray(inMemoryDirectory) ? inMemoryDirectory.find((d) => d.name === form.name) : null;
+      return hit ? { ...form, id: hit.id } : form;
+    });
 
     // Split single-species children into their form branches (e.g. Lycanroc)
     node.evolvesTo = node.evolvesTo.flatMap((child) => {
@@ -1822,6 +1829,12 @@ export function deriveFormTagsFromName(rawName, baseSpecies = "") {
 }
 
 let inMemoryDirectory = null;
+
+/** Id of a Pokémon or form by its API name, if the directory is loaded. */
+export function directoryIdByName(name) {
+  if (!Array.isArray(inMemoryDirectory) || !name) return null;
+  return inMemoryDirectory.find((d) => d.name === name)?.id ?? null;
+}
 
 export async function fetchFullPokedexDirectory(signal = null) {
   // 1. In-memory cache hit
