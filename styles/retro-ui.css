@@ -895,3 +895,30 @@
 [data-theme="bloom"] .volume-row,
 [data-theme="bloom"] .volume-mute-btn { background: var(--bloom-surface-soft); border: 1.5px solid var(--bloom-border); color: var(--bloom-text); }
 [data-theme="bloom"] .volume-label { color: var(--bloom-text); }
+
+/* Docked game screen: fill the whole app area, keep the game a compact
+   centred column, and let the stage and sprite grow with the screen. */
+#game-modal.app-screen > .modal-card {
+  height: 100% !important;
+  max-height: none !important;
+  padding: 14px 16px 24px !important;
+  overflow-y: auto;
+}
+#game-modal.app-screen .game-header,
+#game-modal.app-screen .game-card {
+  width: 100%;
+  max-width: 560px;
+  margin-left: auto;
+  margin-right: auto;
+}
+#game-modal.app-screen .game-header { margin-bottom: 10px; }
+#game-modal.app-screen .silhouette-container {
+  height: clamp(170px, 34dvh, 300px) !important;
+}
+#game-modal.app-screen #game-pokemon-img {
+  width: 82% !important;
+  height: 82% !important;
+  max-width: 260px !important;
+  max-height: 260px !important;
+}
+#game-modal.app-screen .option-btn { padding: 12px 8px; }

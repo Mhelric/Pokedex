@@ -76,7 +76,7 @@ export async function startNewRound(
     void shutter.offsetHeight;
   }
 
-  feedbackElement.textContent = "Who's That Pokémon?";
+  feedbackElement.textContent = "Pick the right name!";
   feedbackElement.style.color = "";
 
   // 2. Display loader in options grid
@@ -159,7 +159,7 @@ export async function startNewRound(
     optionsContainer.innerHTML = choices
       .map(
         (p) =>
-          `<button class="option-btn" data-name="${p.name}">${p.name.toUpperCase()}</button>`
+          `<button class="option-btn" data-name="${p.name}">${escapeHtml(p.name.replace(/\s*\([^)]*\)\s*$/, "").toUpperCase())}</button>`
       )
       .join("");
   } catch (error) {
@@ -224,11 +224,11 @@ export function handleGuess(
       highScore = currentStreak;
       localStorage.setItem("minigame_highscore", highScore);
     }
-    feedbackElement.innerHTML = `${svgIcon("trophy", "feedback-svg-icon")}<span>IT'S ${escapeHtml(currentTarget.name.toUpperCase())}! Great guess!</span>`;
+    feedbackElement.innerHTML = `${svgIcon("trophy", "feedback-svg-icon")}<span>IT'S ${escapeHtml(currentTarget.name.replace(/\s*\([^)]*\)\s*$/, "").toUpperCase())}! Great guess!</span>`;
     feedbackElement.style.color = "#4caf50";
   } else {
     currentStreak = 0;
-    feedbackElement.innerHTML = `${svgIcon("error", "feedback-svg-icon")}<span>It was ${escapeHtml(currentTarget.name.toUpperCase())}! Streak reset.</span>`;
+    feedbackElement.innerHTML = `${svgIcon("error", "feedback-svg-icon")}<span>It was ${escapeHtml(currentTarget.name.replace(/\s*\([^)]*\)\s*$/, "").toUpperCase())}! Streak reset.</span>`;
     feedbackElement.style.color = "#ef5350";
   }
 

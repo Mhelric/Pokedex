@@ -461,6 +461,8 @@ function acceptMon(mon) {
     cell.classList.add("found");
     cell.innerHTML = `${sprite(mon.id)}<span class="rush-name">${escapeHtml(mon.display)}</span>`;
     cell.title = `#${mon.id} ${mon.display}`;
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    cell.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center", inline: "nearest" });
   }
 
   updateCounts();

@@ -22,6 +22,8 @@ const still = (id) => `${SPRITES}/${id}.png`;
 const stillBack = (id) => `${SPRITES}/back/${id}.png`;
 const CRIES = "https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/latest";
 const TRAINER_SPRITES = "https://play.pokemonshowdown.com/sprites/trainers";
+// Warm the two Battle Sim menu sprites so both cards show at once
+for (const slug of ["youngster-gen4", "cynthia"]) new Image().src = `${TRAINER_SPRITES}/${slug}.png`;
 
 // [physical, special] per type: [name, power, accuracy]
 const MOVES = {
@@ -322,7 +324,7 @@ const gameTotal = (g) => g.groups.reduce((n, gr) => n + gr.trainers.length, 0);
 const gameBeaten = (g) => (readProgress()[g.id] || []).length;
 
 function trainerSpriteChain(slug, gen) {
-  return [gen <= 5 ? `${TRAINER_SPRITES}/${slug}-gen${gen}.png` : null, `${TRAINER_SPRITES}/${slug}.png`].filter(Boolean);
+  return [gen <= 5 && !/-gen\d+$/.test(slug) ? `${TRAINER_SPRITES}/${slug}-gen${gen}.png` : null, `${TRAINER_SPRITES}/${slug}.png`].filter(Boolean);
 }
 function trainerImg(slug, gen, cls) {
   const [first, ...rest] = trainerSpriteChain(slug, gen);
@@ -410,7 +412,7 @@ function renderHome() {
     ${head("Games", "Battle Sim", 'data-action="chooser"')}
     <div class="bs-modes">
       <button type="button" class="bs-mode" data-bs-nav="quick">
-        <span class="bs-mode-art">${trainerImg("youngster-gen4", 4, "bs-mode-img")}</span>
+        <span class="bs-mode-art">${trainerImg("youngster-gen4", 6, "bs-mode-img")}</span>
         <span class="bs-mode-text"><strong>Quick battle</strong><span>One on one with any Pokémon against a random wild Pokémon.</span></span>
         <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
       </button>

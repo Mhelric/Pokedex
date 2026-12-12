@@ -1570,3 +1570,10 @@ body.game-playing .bottom-action-bar { transform: translateY(calc(100% + 24px));
 .qh-choice-catch:hover .qh-art-catch .px-sprite, .qh-choice-catch:focus-visible .qh-art-catch .px-sprite { transform: scale(0.82); filter: brightness(1.6) saturate(0.4); }
 .qh-choice-catch:hover .qh-catch-ball, .qh-choice-catch:focus-visible .qh-catch-ball { transform: translate(-22px, -10px) rotate(-30deg); animation: csShake 0.5s 0.4s ease-in-out; }
 @media (max-width: 560px) { .qh-choice-catch .qh-art-catch .px-sprite { width: 64px; height: 64px; } .qh-catch-ball { width: 24px; height: 24px; } }
+
+/* Catching Sim picker: one compact row of cards */
+.cs-root .cs-intro { margin: 2px 0 8px; }
+.cs-root .bs-pick-list .bs-pick-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.cs-root .bs-pick-list .bs-pick { padding: 4px 4px 6px; }
+.cs-root .bs-pick-list .bs-pick img { width: 56px; height: 56px; }
+.cs-root .cs-hist-title { margin-top: 14px; }

@@ -22,7 +22,7 @@ import { cropSprite } from "./battle-sim.js";
 const SPRITES = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/pokemon";
 const ITEMS = "https://cdn.jsdelivr.net/gh/PokeAPI/sprites@master/sprites/items";
 const CRIES = "https://cdn.jsdelivr.net/gh/PokeAPI/cries@main/cries/pokemon/latest";
-const QUICK = [150, 25, 384, 249, 129, 133, 147, 493, 802, 1007, 143, 359];
+const QUICK = [150, 25, 384, 129, 133, 143];
 const UB_IDS = new Set([793, 794, 795, 796, 797, 798, 799, 803, 804, 805, 806]);
 const HISTORY_KEY = "pokedex_catch_history";
 
@@ -269,9 +269,7 @@ function renderPickList() {
       : `<p class="bs-hint bs-empty">No Pokémon called “${escapeHtml(pickQuery.trim())}”.</p>`;
     return;
   }
-  const team = getTeamIds();
   box.innerHTML = `
-    ${team.length ? `<h3 class="bs-sec">Your team</h3><div class="bs-pick-grid">${team.map(pickCard).join("")}</div>` : ""}
     <h3 class="bs-sec">Popular practice</h3>
     <div class="bs-pick-grid">${QUICK.map(pickCard).join("")}</div>`;
 }
@@ -281,7 +279,7 @@ async function renderPick() {
   enc = null;
   root.innerHTML = `
     ${head("Games", "Catching Sim", 'data-action="chooser"')}
-    <p class="bs-hint cs-intro">Pick a wild Pokémon to practise on. You set up everything about the encounter next.</p>
+    <p class="bs-hint cs-intro">Pick a wild Pokémon, then set up the encounter.</p>
     <div class="bs-search-row">
       <label class="bs-search">
         <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
