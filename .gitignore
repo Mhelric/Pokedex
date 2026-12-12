@@ -7,3 +7,6 @@ www/
 *.apk
 *.jks
 *.keystore
+# Narrator clips are hosted on the Cloudflare Worker (narration-worker/)
+narration/female/
+narration/male/

@@ -417,6 +417,8 @@ let narratorVoice = (() => {
 const NARRATION_FOLDERS = { heart: "female", puck: "male" };
 // The APK streams clips from the site instead of bundling ~80 MB of audio
 const NARRATION_BASE = window.Capacitor?.isNativePlatform?.() ? "https://pokedexapp-v1.vercel.app/narration" : "./narration";
+// The clips themselves live on a Cloudflare Worker (narration-worker/) to keep the repo small
+const CLIP_BASE = "https://pokedex-narration.lovey-chat-archives.workers.dev";
 let narrationIndex = null;
 let clipAudio = null;
 let clipToken = 0;
@@ -456,7 +458,7 @@ async function playClip(text, presetKey, { onStart, onEnd } = {}) {
   const index = await loadNarrationIndex();
   if (token !== clipToken) return true; // superseded
   if (!index.has(hash)) return false;
-  const audio = new Audio(`${NARRATION_BASE}/${NARRATION_FOLDERS[presetKey] || "female"}/${hash}.webm?v=2`); // ?v bumps when clips are re-recorded
+  const audio = new Audio(`${CLIP_BASE}/${NARRATION_FOLDERS[presetKey] || "female"}/${hash}.webm?v=2`); // ?v bumps when clips are re-recorded
   clipAudio = audio;
   const finish = () => {
     if (clipAudio !== audio) return;

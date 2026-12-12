@@ -1,4 +1,7 @@
 {
+  "redirects": [
+    { "source": "/narration/:voice(female|male)/:file", "destination": "https://pokedex-narration.lovey-chat-archives.workers.dev/:voice/:file", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/audio/(.*)",

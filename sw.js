@@ -1,5 +1,5 @@
 // sw.js
-const SHELL_CACHE = "pokedex-shell-v125";
+const SHELL_CACHE = "pokedex-shell-v126";
 const API_CACHE = "pokedex-api-v1";
 const MAX_API_ENTRIES = 120;
 
@@ -117,6 +117,7 @@ self.addEventListener("fetch", (event) => {
     url.origin.includes("githubusercontent.com") ||
     url.origin.includes("pokemonshowdown.com") ||
     url.origin.includes("cloudflare.com") ||
+    url.origin.includes("workers.dev") ||
     url.origin.includes("googleapis.com") ||
     url.origin.includes("gstatic.com")
   ) {
