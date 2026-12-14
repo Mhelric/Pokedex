@@ -2029,9 +2029,20 @@ body.game-playing { padding-bottom: 0 !important; }
 @media (max-width: 560px) and (orientation: portrait) {
   .bs-root > .bs-field { flex: 1 1 0; min-height: 200px; max-height: 118vw; }
   .bs-root > .bs-panel { flex: none; height: clamp(176px, 31dvh, 236px); }
-  .bs-root .bs-panel.bs-p-cmd { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  /* Stacked panel: prompt on top, choices underneath, full width */
+  .bs-root .bs-panel.bs-p-cmd,
+  .bs-root .bs-panel.bs-p-confirm,
+  .bs-root .bs-panel.bs-p-party { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+  .bs-root .bs-panel.bs-p-cmd > .bs-msg,
+  .bs-root .bs-panel.bs-p-confirm > .bs-msg,
+  .bs-root .bs-panel.bs-p-party > .bs-msg { height: auto; min-height: 0; padding: 8px 14px; }
+  .bs-root .bs-panel.bs-p-cmd .bs-moves,
+  .bs-root .bs-panel.bs-p-confirm .bs-moves,
+  .bs-root .bs-panel.bs-p-party .bs-moves { min-height: 0; height: 100%; }
+  .bs-root .bs-panel.bs-p-confirm .bs-yesno { grid-template-columns: 1fr 1fr; }
+  .bs-root .bs-panel.bs-p-party.bs-p-forced { grid-template-rows: 1fr; }
   .bs-root .bs-msg { font-size: 0.92rem; min-height: 0; }
-  .bs-root .bs-panel.bs-p-cmd .bs-menu { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px 4px; padding: 8px 6px; }
+  .bs-root .bs-panel.bs-p-cmd .bs-menu { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-content: center; gap: 6px 8px; padding: 6px 12px; }
   .bs-root .bs-panel.bs-p-fight .bs-moves { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
   .bs-root .bs-panel.bs-p-fight .bs-fight-list { gap: 4px 6px; padding: 6px 8px; }
   .bs-root .bs-panel.bs-p-fight .bs-fight-list .bs-opt { font-size: 0.8rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: 12px; padding-right: 2px; }
