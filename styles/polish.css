@@ -285,13 +285,18 @@ html:not([data-theme="retro-gb"]) .modal-floating-game .game-fab-btn.game-colore
 [data-theme="bloom"] .modal-pokeball-bg { color: rgba(219, 39, 119, 0.08); }
 
 .modal-cry-btn {
-  width: 36px !important;
-  height: 36px !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  border-width: 1.5px !important;
   flex-shrink: 0;
+  vertical-align: middle;
 }
 .modal-cry-btn .cry-svg {
-  width: 20px;
-  height: 20px;
+  width: 16px;
+  height: 16px;
   overflow: visible;
 }
 .modal-cry-btn .cry-svg path:nth-of-type(n + 2) {
