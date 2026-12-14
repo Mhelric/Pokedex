@@ -944,7 +944,7 @@ function finish(caught, end, ballId) {
   panelMode("text");
   root.querySelector(".bs-moves").innerHTML = "";
   root.querySelector(".cs-result-pop")?.remove();
-  root.querySelector(".bs-field").insertAdjacentHTML("beforeend", `
+  root.insertAdjacentHTML("beforeend", `
     <div class="cs-result-pop" role="dialog" aria-modal="false" aria-label="Encounter result">
     <div class="bs-result ${caught ? "win" : "lose"}">
       <strong>${caught ? `Caught ${escapeHtml(enc.name)}!` : end === "Fled" ? "It got away" : "It fainted"}</strong>
