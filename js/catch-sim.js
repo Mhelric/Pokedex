@@ -942,8 +942,11 @@ function finish(caught, end, ballId) {
     .join(" ");
   const inDex = isPokemonCaught(enc.id);
   panelMode("text");
-  root.querySelector(".bs-moves").innerHTML = `
-    <div class="bs-result ${caught ? "win" : "lose"}" style="grid-column:1/-1">
+  root.querySelector(".bs-moves").innerHTML = "";
+  root.querySelector(".cs-result-pop")?.remove();
+  root.querySelector(".bs-field").insertAdjacentHTML("beforeend", `
+    <div class="cs-result-pop" role="dialog" aria-modal="false" aria-label="Encounter result">
+    <div class="bs-result ${caught ? "win" : "lose"}">
       <strong>${caught ? `Caught ${escapeHtml(enc.name)}!` : end === "Fled" ? "It got away" : "It fainted"}</strong>
       <span>${enc.throws} ball${enc.throws === 1 ? "" : "s"} thrown over ${enc.turn} turn${enc.turn === 1 ? "" : "s"}</span>
       ${used ? `<span class="cs-used">${used}</span>` : ""}
@@ -952,7 +955,8 @@ function finish(caught, end, ballId) {
         <button type="button" class="qh-primary" data-cs-start>Try again <i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
       </div>
       ${caught && !inDex ? `<button type="button" class="cs-mark" data-cs-mark>Mark ${escapeHtml(enc.name)} as caught in your Pokédex</button>` : ""}
-    </div>`;
+    </div></div>`);
+  root.querySelector(".cs-result-pop [data-cs-start]")?.focus({ preventScroll: true });
 }
 
 function nav(where) {

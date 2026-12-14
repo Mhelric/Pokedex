@@ -811,15 +811,7 @@ async function sendOut(side, my) {
   const field = root.querySelector(".bs-field");
   const pos = center(side);
   if (pos && field) {
-    const ball = document.createElement("i");
-    ball.className = "fx-ball";
-    const fromX = side === "me" ? -30 : field.clientWidth + 30;
-    const fromY = side === "me" ? pos.y + 40 : pos.y - 70;
-    ball.style.cssText = `--x0:${fromX}px;--y0:${fromY}px;--x1:${pos.x}px;--y1:${pos.y + pos.h * 0.25}px`;
-    fxLayer()?.appendChild(ball);
-    playSfx("ballThrow");
-    await wait(520);
-    ball.remove();
+    await throwBall(side, pos, field);
     if (my !== token) return;
     playSfx("ballPop");
     burst("spark", "#fde047", pos, 10, 12, 60);
@@ -832,6 +824,50 @@ async function sendOut(side, my) {
   playCry((side === "me" ? battle.me : battle.foe).p.id);
   await wait(650);
   body?.classList.remove("bs-sendout");
+}
+
+// A real throw: the ball leaves the thrower's hand off-screen, flies a smooth
+// parabola (constant sideways speed, gravity on the height) while spinning,
+// then opens just above where the Pokémon will stand.
+async function throwBall(side, pos, field) {
+  const layer = fxLayer();
+  if (!layer) return;
+  const W = field.clientWidth;
+  const H = field.clientHeight;
+  const ball = document.createElement("i");
+  ball.className = "fx-ball fx-ball-js";
+  // Foe trainer stands to the right of their Pokémon and throws back-hand
+  // toward the left; the player throws from behind the bottom-left corner.
+  const x0 = side === "me" ? -20 : Math.min(W + 20, pos.x + W * 0.45);
+  const y0 = side === "me" ? H * 0.78 : pos.y - pos.h * 0.1;
+  const x1 = pos.x;
+  const y1 = pos.y - pos.h * 0.05;
+  const peak = Math.min(y0, y1) - Math.max(50, H * (side === "me" ? 0.32 : 0.22));
+  // Parabola through (0,y0), (0.5,peak-ish), (1,y1) using a quadratic Bézier
+  const cy = 2 * peak - (y0 + y1) / 2;
+  const steps = 24;
+  const frames = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const x = x0 + (x1 - x0) * t;
+    const y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * cy + t * t * y1;
+    const s = side === "me" ? 1.25 - 0.35 * t : 0.85 + 0.15 * t;
+    frames.push({ transform: `translate(${x}px, ${y}px) rotate(${(side === "me" ? 1 : -1) * 900 * t}deg) scale(${s})` });
+  }
+  layer.appendChild(ball);
+  playSfx("ballThrow");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const dur = reduce ? 1 : 620;
+  await ball.animate(frames, { duration: dur, easing: "linear", fill: "forwards" }).finished.catch(() => {});
+  // brief hang + wobble before it pops open
+  if (!reduce) {
+    const end = frames[frames.length - 1].transform;
+    await ball.animate(
+      [{ transform: end }, { transform: `${end} translateY(-6px)` }, { transform: end }],
+      { duration: 160, easing: "ease-out", fill: "forwards" }
+    ).finished.catch(() => {});
+  }
+  ball.remove();
 }
 
 function ballsHtml(side) {

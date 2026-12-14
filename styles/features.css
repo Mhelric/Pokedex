@@ -1556,6 +1556,13 @@ body.game-playing .bottom-action-bar { transform: translateY(calc(100% + 24px));
 .cs-star { position: absolute; width: 12px; height: 12px; margin: -24px 0 0 -6px; z-index: 4; background: #fde047; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); animation: csStar 0.7s ease-out forwards; }
 @keyframes csStar { to { transform: translate(var(--dx), var(--dy)) rotate(180deg); opacity: 0; } }
 .cs-used { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-weight: 800; color: var(--qh-ink) !important; }
+.cs-result-pop { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, 0.35); animation: csPopFade 0.2s ease-out; }
+.cs-result-pop .bs-result { min-width: min(340px, 100%); max-width: 440px; gap: 10px; padding: 22px 24px; background: var(--bm-menu-bg, #fff); color: var(--bm-menu-ink, #1e293b); border: 3px solid var(--bm-menu-edge, #475569); border-radius: 14px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3); animation: csPopIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+.cs-result-pop .bs-result strong { font-size: 1.35rem; }
+.cs-result-pop .bs-result-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+@keyframes csPopFade { from { opacity: 0; } }
+@keyframes csPopIn { from { transform: scale(0.85); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .cs-result-pop, .cs-result-pop .bs-result { animation: none; } }
 .cs-used-ball { width: 22px; height: 22px; image-rendering: pixelated; vertical-align: middle; }
 .cs-mark { margin-top: 6px; border: 0; background: none; color: var(--qh-accent); font: inherit; font-size: 0.8rem; font-weight: 800; text-decoration: underline; cursor: pointer; }
 .cs-marked { margin-top: 6px; font-size: 0.8rem; font-weight: 800; color: var(--qh-good) !important; }
@@ -2012,3 +2019,30 @@ body.game-playing { padding-bottom: 0 !important; }
   100% { filter: brightness(0) sepia(1) saturate(8) hue-rotate(-30deg) brightness(1.6); transform: scale(0.02); opacity: 0; }
 }
 .bs-mon.bs-flip { scale: -1 1; }
+
+/* Thrown Poké Balls driven from JS (Web Animations) */
+.fx-ball.fx-ball-js { animation: none; margin: -9px 0 0 -9px; will-change: transform; z-index: 4; }
+
+/* Phones in portrait: the field keeps a battle-like aspect instead of eating
+   the screen, and the command panel gets the room it needs. */
+@media (max-width: 560px) and (orientation: portrait) {
+  .bs-root > .bs-field { flex: 1 1 0; min-height: 200px; max-height: 118vw; }
+  .bs-root > .bs-panel { flex: none; height: clamp(176px, 31dvh, 236px); }
+  .bs-root .bs-panel.bs-p-cmd { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); }
+  .bs-root .bs-msg { font-size: 0.92rem; min-height: 0; }
+  .bs-root .bs-panel.bs-p-cmd .bs-menu { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 10px 4px; padding: 8px 6px; }
+  .bs-root .bs-panel.bs-p-fight .bs-moves { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
+  .bs-root .bs-panel.bs-p-fight .bs-fight-list { gap: 4px 6px; padding: 6px 8px; }
+  .bs-root .bs-panel.bs-p-fight .bs-fight-list .bs-opt { font-size: 0.8rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-left: 12px; padding-right: 2px; }
+  .bs-root .bs-panel.bs-p-fight .bs-move-side { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; height: auto; min-height: 0; padding: 6px 10px; font-size: 0.74rem; }
+  .bs-root .bs-panel.bs-p-fight .bs-move-side > * { flex: none; }
+  .bs-root .bs-panel.bs-p-fight .bs-move-info { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; text-align: left; gap: 2px 10px; flex: 1 1 auto; min-width: 0; }
+  .bs-root .bs-panel.bs-p-fight .bs-mi-row { gap: 4px; width: auto; }
+  .bs-root .bs-panel.bs-p-fight .bs-move-side > :last-child { margin-left: auto; }
+  .bs-root .bs-panel.bs-p-list .bs-moves { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; gap: 6px; }
+  .bs-root .bs-panel.bs-p-list .bs-move-side { display: flex; align-items: center; gap: 8px; height: auto; min-height: 0; padding: 4px 10px; font-size: 0.74rem; }
+  .bs-root .bs-panel.bs-p-list .bs-move-info { flex: 1 1 auto; min-width: 0; text-align: left; }
+  .bs-root .bs-panel.bs-p-list .bs-back-opt { flex: none; margin-left: auto; }
+  .bs-root .cs-ball-menu .cs-balls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bs-root .bs-panel.bs-p-cmd .bs-opt { white-space: nowrap; font-size: 0.86rem; letter-spacing: 0.02em; min-width: 0; padding-left: 14px; padding-right: 2px; }
+}
